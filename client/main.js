@@ -1,0 +1,3 @@
+import './style.css'; import { initAudio, snd } from './audio.js'; import { showMenu, applySet } from './menu.js'; import { connect } from './net.js'; import { acc } from './account.js'; import { solo } from './match.js';
+const wake = () => initAudio(); addEventListener('pointerdown', wake); addEventListener('keydown', wake); document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
+applySet(); connect(); (document.fonts ? Promise.race([document.fonts.load('20px Jua', '가'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve()).finally(() => { document.getElementById('boot')?.remove(); showMenu('play'); window.__solo = solo; window.__acc = acc; });

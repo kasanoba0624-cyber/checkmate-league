@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: checkmate-league
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: FIREBASE_SERVICE_ACCOUNT   # Firebase 서비스 계정 키 JSON. 비워 두면 서버가 다시 켜질 때 클라우드 기록이 지워집니다
+        sync: false

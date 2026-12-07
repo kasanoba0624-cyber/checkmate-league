@@ -1,0 +1,22 @@
+{
+  "name": "checkmate-league",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "체크메이트 리그 - 체스 기물 실시간 전장 게임",
+  "scripts": {
+    "start": "node server/index.js",
+    "build": "node build.mjs",
+    "test": "node test/balance.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@fontsource/jua": "^5.3.1",
+    "esbuild": "^0.24.0"
+  }
+}
