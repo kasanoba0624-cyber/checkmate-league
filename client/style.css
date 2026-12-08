@@ -64,3 +64,5 @@ main.tree{display:flex;gap:1rem;padding-top:.3rem;overflow:hidden!important}.tv{
 #hud>*{transition:opacity .25s}.mate #hud>*:not(.feed){opacity:0!important}.mate .feed{top:auto;bottom:1.5rem}
 .wk .free{background:#b8f5c4;animation:gl 1s infinite}
 .ver{right:calc(.7rem + var(--sr));bottom:calc(7.4rem + var(--sb));color:#fff;font-size:1rem;opacity:.8;text-shadow:0 0 .2rem #000}
+.pick2{display:flex;flex-direction:column;gap:10px;margin-top:10px}.pick2 .btn{display:block;width:100%;min-width:0;white-space:normal;padding:10px 12px;line-height:1.35;text-align:center}.pick2 small{opacity:.85;font-size:.8em}
+.bak{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:6px 0;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.06)}.bak small{font-size:.78em;line-height:1.35}
