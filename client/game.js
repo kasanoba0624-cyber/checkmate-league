@@ -65,9 +65,9 @@ export class Battle {
     const [x, y] = this.v.world(px, py); if (x < 0 || y < 0 || x >= this.v.W || y >= this.v.H) { if (this.mode) this.setMode(null); return; }
     if (this.mode?.k === 'deploy') return this.deploy(x, y); if (this.mode?.k === 'build') return this.place(x | 0, y | 0); if (this.mode?.k === 'form') this.setMode(null);
     // 적 건축물?
-    let tb = null, bd = .65; for (const b of this.v.B.values()) { if (b.o === this.me || (b.o === -1) || b.k === 'trap' || b.k === 'bridge') continue; const d = b.k === 'core' ? Math.max(0, Math.hypot(b.x - x, b.y - .6 - y) - 1.6) : Math.hypot(b.x - x, b.y - .25 - y); if (d < bd) { bd = d; tb = b; } }
-    if (!this.v.P[this.me] || !this.v.P[this.me][3]) return; if (this.sel == null) this.sel = -1;
-    if (tb) { if (this.cmd({ c: 'order', s: this.sel, b: tb.id }, 'click')) { this.v.pings.push({ x: tb.x, y: tb.y, t: 0, c: '#ff4d4d' }); this.say(`우선파괴 목표: ${tb.D.n}`); } } else if (this.cmd({ c: 'order', s: this.sel, x, y }, 'click')) { this.v.pings.push({ x, y, t: 0, c: '#8fe3ff' }); this.say((this.sel < 0 ? '전체 부대' : this.sel + 1 + '부대') + ' 이동!'); }
+    let tb = null, bd = 1.1; for (const b of this.v.B.values()) { if (b.o === this.me || (b.o === -1) || b.k === 'trap' || b.k === 'bridge') continue; const d = b.k === 'core' ? Math.max(0, Math.hypot(b.x - x, b.y - .6 - y) - 1.6) : Math.hypot(b.x - x, b.y - .25 - y); if (d < bd) { bd = d; tb = b; } }
+    if (this.sel == null) { if (tb && tb.o >= 0) { this.sel = -1; this.upSel(); } else return; }
+    if (tb) { if (this.cmd({ c: 'order', s: this.sel, b: tb.id }, 'click')) { this.v.pings.push({ x: tb.x, y: tb.y, t: 0, c: '#ff4d4d' }); this.say(`우선파괴 목표: ${tb.D.n}`); } } else if (this.cmd({ c: 'order', s: this.sel, x, y }, 'click')) { this.v.pings.push({ x, y, t: 0, c: '#8fe3ff' }); }
     this.sel = null; this.upSel();
   }
   hov(x, y) { this.v.hover = [x | 0, y | 0, !this.why(this.mode.b, x | 0, y | 0)]; }
@@ -112,7 +112,7 @@ export class Battle {
     if (this.tuts == null || this.out) return; const H = $('#hint', this.root), st = [
       [() => tot > 0 || me[3] > 0, '광부가 금화를 벌고 있습니다. <b>아래 카드를 눌러</b> 기물을 사세요. 길게 누르면 5개를 한꺼번에 삽니다.', '.cards'],
       [() => me[3] > 0, '<b>출격</b>을 누르고, <b>빛나는 내 영토</b>를 누르면 기물이 전장에 나갑니다.', '#bGo'],
-      [() => s.t - this.tt > 9, '부대는 상대 코어로 알아서 갑니다. 오른쪽 <b>부대 번호</b>를 고르면 그 부대만, 안 고르면 전체가 <b>누른 땅</b>이나 적 건축물로 갑니다.', '.sqs'],
+      [() => s.t - this.tt > 9, '부대는 상대 코어로 알아서 갑니다. 오른쪽 <b>부대 번호</b>를 누른 뒤 땅이나 적 건축물을 누르면 지시할 수 있습니다.', '.sqs'],
       [() => this.flagged || s.t - this.tt > 25, '<b>건축</b>에서 <b>깃발</b>을 세우면 영토가 넓어지고, 그 앞에서 바로 출격할 수 있습니다.', '#bBuild'],
       [() => p.herb.reduce((a, b) => a + b, 0) === 0 || s.t - this.tt > 14, '농부가 기른 <b>약초</b>를 누르면 부대가 강해집니다. 싸우는 중에 쓰면 좋습니다.', '.herbs'],
       [() => s.t - this.tt > 7, '상대의 <b>메인 코어</b>를 부수면 <b>체크메이트!!</b>', null]]; if (this.tt == null) this.tt = s.t; const c = st[this.tuts]; if (!c) { H.hidden = true; $$('.glow', this.root).forEach((e) => e.classList.remove('glow')); this.tuts = null; return; } if (c[0]()) { this.tuts++; this.tt = s.t; this.ht = -1; $$('.glow', this.root).forEach((e) => e.classList.remove('glow')); return; } if (this.ht !== this.tuts) { this.ht = this.tuts; H.hidden = false; H.innerHTML = c[1]; H.classList.remove('in'); void H.offsetWidth; H.classList.add('in'); if (c[2]) $(c[2], this.root)?.classList.add('glow'); }
