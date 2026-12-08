@@ -127,14 +127,15 @@ export class Sim {
   }
   // 다음에 향할 지점: 보이는 데까지 가장 먼 곳. 적 건축물이 막으면 b
   way(o, x, y, dest, gx, gy) {
-    if (this.los(o, x, y, gx, gy)) return { x: gx, y: gy }; const d = this.flow(o, dest), W = this.W; let cx = x, cy = y, best = null;
-    for (let k = 0; k < 24; k++) { const c = this.nextCell({ x: cx, y: cy, o, fly: 0 }, d); if (c < 0) break; if (!this.walk(o, c)) { const b = this.B.get(this.bat[c]); if (!best || hyp(best.x - x, best.y - y) < .45) return { x, y, b }; break; } cx = (c % W) + .5; cy = (c / W | 0) + .5; if (k === 0 || this.los(o, x, y, cx, cy)) best = { x: cx, y: cy }; else break; }
+    if (this.los(o, x, y, gx, gy)) return { x: gx, y: gy }; const d = this.flow(o, dest), W = this.W; let cx = x, cy = y; const T = [];
+    for (let k = 0; k < 160; k++) { const c = this.nextCell({ x: cx, y: cy, o, fly: 0 }, d); if (c < 0) break; if (!this.walk(o, c)) { const b = this.B.get(this.bat[c]); if (!T.length || (T.length === 1 && hyp(cx - x, cy - y) < .45)) return { x, y, b }; break; } cx = (c % W) + .5; cy = (c / W | 0) + .5; T.push([cx, cy]); }
+    let best = null; for (let k = T.length - 1; k >= 0; k -= k > 12 ? 2 : 1) if (k === 0 || this.los(o, x, y, T[k][0], T[k][1])) { best = { x: T[k][0], y: T[k][1] }; break; }
     return best;
   }
   // 목적지로 걷기. 막은 건축물을 돌려준다
   nav(u, dest, gx, gy, v, dt) {
     if (u.fly) { this.moveTo(u, gx - u.x, gy - u.y, v, dt); return null; }
-    if (!u.wp || u.wpD !== dest || this.tick >= u.wpT || hyp(u.wp.x - u.x, u.wp.y - u.y) < .2) { u.wp = this.way(u.o, u.x, u.y, dest, gx, gy); u.wpD = dest; u.wpT = this.tick + 6 + u.id % 3; } const w = u.wp; if (!w) return null; if (w.b) { u.wp = null; return w.b; } this.moveTo(u, w.x - u.x, w.y - u.y, v, dt); return null;
+    if (!u.wp || u.wpD !== dest || this.tick >= u.wpT || hyp(u.wp.x - u.x, u.wp.y - u.y) < .2) { u.wp = this.way(u.o, u.x, u.y, dest, gx, gy); u.wpD = dest; u.wpT = this.tick + 10 + u.id % 4; } const w = u.wp; if (!w) return null; if (w.b) { u.wp = null; return w.b; } this.moveTo(u, w.x - u.x, w.y - u.y, v, dt); return null;
   }
   moveTo(u, dx, dy, sp, dt) {
     const L = hyp(dx, dy); if (L < 1e-4) return; dx /= L; dy /= L; const st = Math.min(sp * dt, L); const nx = u.x + dx * st, ny = u.y + dy * st; { let k = Math.atan2(dy, dx) - u.face; k = Math.atan2(Math.sin(k), Math.cos(k)); u.face += Math.max(-.5, Math.min(.5, k * .35)); } u.mv = this.tick;
@@ -256,7 +257,7 @@ export class Sim {
   }
   targetable(u, v) { if (v.dead || v.leap || v.inv > this.t + .2) return false; if (u.D.r <= 1.5 && v.fly && !u.fly && !(v.ground > this.t)) return false; return true; }
   acquire(u) {
-    const p = this.P[u.o], s = p.sq[u.sq], rng = this.range(u); let ag = Math.max(4.2, rng + 1.4); const moving = s.tx >= 0 && !s.tbo && u.arr !== s.ord, hold = s.tx >= 0 && !s.tbo && !moving, melee = u.D.r <= 2 && !u.fly; if (s.tbo) ag = Math.max(2.4, rng); if (moving) ag = Math.max(1.8, rng); let best = null, bd = 1e9; const bang = u.k === 'boom';
+    const p = this.P[u.o], s = p.sq[u.sq], rng = this.range(u); let ag = Math.max(4.2, rng + 1.4); const moving = s.tx >= 0 && !s.tbo && u.arr !== s.ord, hold = s.tx >= 0 && !s.tbo && !moving, melee = u.D.r <= 2 && !u.fly; if (moving) { u.tg = null; return; } if (s.tbo) ag = Math.max(2.4, rng); if (moving) ag = Math.max(1.8, rng); let best = null, bd = 1e9; const bang = u.k === 'boom';
     if (bang && moving) { u.tg = null; return; } if (bang) { let b0 = null, bb = 1e9; for (const b of this.bl) { if (b.o === u.o || b.o < 0 || b.k === 'trap') continue; const d = hyp(b.x - u.x, b.y - u.y) - (b === s.tbo ? 100 : 0); if (d < bb) { bb = d; b0 = b; } } u.tg = b0; return; }
     if (u.k === 'thief') { if (s.tx >= 0 || s.tbo) u.prey = null; } if (u.k === 'thief' && !(s.tx >= 0 || s.tbo)) { let b0 = null, bb = 1e9; for (const v of this.ul) if (v.work && v.o !== u.o && !v.dead) { const d = hyp(v.x - u.x, v.y - u.y); if (d < bb) { bb = d; b0 = v; } } if (b0) u.prey = b0; else u.prey = null; if (b0 && bb < 5) { u.tg = b0; return; } ag = 2; }
     this.near(u.x, u.y, ag, (v) => { if (v.o === u.o || !this.targetable(u, v)) return; let d = hyp(v.x - u.x, v.y - u.y); if (v.id === u.ig) return; const hd = (v.hid || this.ter[this.idx(v.x, v.y)] === 3 && this.t - v.lastA > 1.2); if (hd) { if (d > 1.9) return; } if (v.work && u.k !== 'thief') return; if (hold && hyp(v.x - u.px, v.y - u.py) > 6.5) return; if (melee && d > 1.4 && !this.los(u.o, u.x, u.y, v.x, v.y, 0, .3)) return; if (v === u.tg) d -= 1; if (v.k === 'golem' || v.k === 'decoy') d -= 3; if (u.D.r > 2 && v.hp < v.max * .4) d -= .5; if (d < bd) { bd = d; best = v; } });
@@ -272,7 +273,7 @@ export class Sim {
     if (u.leap) { const L = u.leap; L.t += dt; const k = Math.min(1, L.t / L.T); u.x = L.x0 + (L.x1 - L.x0) * k; u.y = L.y0 + (L.y1 - L.y0) * k; if (k >= 1) { u.leap = null; L.f && L.f(); } return; }
     if (u.work) return this.worker(u, dt);
     if (u.stun > t) return; if (u.k === 'decoy') { if (t > u.ttl) this.kill(u, -1); return; }
-    if ((this.tick + u.id) % 6 === 0) { const tg = u.tg; const keep = tg && !tg.dead && !tg.isB && tg.o !== u.o && this.targetable(u, tg) && hyp(tg.x - u.x, tg.y - u.y) < this.range(u) + 1.5 && (this.reach(u, tg) || (this.tick + u.id) % 24); if (!keep) this.acquire(u); if (u.hid && t - u.lastA < 9) { u.hid = 0; } u.seen = 0; }
+    if ((this.tick + u.id) % 6 === 0) { const tg = u.tg; const keep = tg && !tg.dead && !tg.isB && tg.o !== u.o && this.targetable(u, tg) && hyp(tg.x - u.x, tg.y - u.y) < this.range(u) + 1.5 && !(this.P[u.o].sq[u.sq].tx >= 0 && u.arr !== this.P[u.o].sq[u.sq].ord) && (this.reach(u, tg) || (this.tick + u.id) % 24); if (!keep) this.acquire(u); if (u.hid && t - u.lastA < 9) { u.hid = 0; } u.seen = 0; }
     if (u.ab > 0) u.ab -= dt * (1 + this.P[u.o].T.abcd); if (u.cd > 0) u.cd -= dt * u.aS * (1 + (this.P[u.o].morale - 50) * .003) * (u.solo ? 1.6 : 1);
     this.support(u, dt);
     let tg = u.tg; if (tg && (tg.dead || tg.o === u.o || (tg.isB && tg.o === -1))) tg = u.tg = null; if (u.ig && t > u.igT) u.ig = 0;
