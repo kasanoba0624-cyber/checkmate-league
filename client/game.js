@@ -32,7 +32,7 @@ export class Battle {
     <div class="bt"><div class="wk"><button id="wM"><img src="${spriteURL('miner', ci)}"><span>광부 <b></b></span></button><button id="wF"><img src="${spriteURL('farmer', ci)}"><span>농부 <b></b></span></button></div>
     <div class="cards">${deck.map((k, i) => `<button class="card g${UNITS[k].g}" data-k="${k}"><img src="${spriteURL(k, ci)}" draggable="false"><span class="cost">${ICON.gold}${UNITS[k].c}</span><em hidden></em><u>${esc(UNITS[k].n)}</u></button>`).join('')}</div>
     <div class="act"><button id="bBuild">${ICON.hammer}<span>건축</span></button><button id="bGo">${ICON.swords}<span>출격</span><em hidden>0</em></button></div></div>
-    <div class="cap" id="cap"></div><div class="hint" id="hint" hidden></div><div class="feed" id="feed"></div></div>`;
+    <div class="cap" id="cap"></div><div class="hint" id="hint" hidden></div><div class="ver">버전 6</div><div class="feed" id="feed"></div></div>`;
   }
   vs() { const m = MAPS[this.info.map]; const e = h(`<div class="vs"><div class="vsin"><h2>${esc(m.name)}</h2><p>${m.n}인 대전${m.special ? ' · ' + SPECIAL_TXT[m.special] : ''}</p><div class="vsp">${this.info.names.map((n, i) => `<div style="--c:${COLORS[this.info.colors[i]].m}"><img src="${spriteURL('king', this.info.colors[i])}"><b>${esc(n)}</b>${i === this.me ? '<i>나</i>' : ''}</div>`).join('')}</div></div></div>`); this.root.append(e); this.hold = true; if (this.d.local) this.d.paused = true; setTimeout(() => e.classList.add('out'), 1900); setTimeout(() => { e.remove(); this.hold = false; if (this.d.local) this.d.paused = false; }, 2300); }
   say(t, c = '') { const f = $('#feed', this.root); if (!f) return; while (f.children.length > 2) f.firstChild.remove(); const e = h(`<div class="${c}">${t}</div>`); f.append(e); setTimeout(() => e.remove(), 3200); }
@@ -119,7 +119,7 @@ export class Battle {
   }
   loop(t) {
     if (!this.run) return; requestAnimationFrame((x) => this.loop(x)); const dt = Math.min(.1, (t - this.last) / 1000); this.last = t; this.d.update(dt, (m) => this.onMsg(m)); if (this.finishSoon && t > this.finishSoon) { this.finishSoon = 0; this.finish(); }
-    const K = this.keys, sp = dt * 520 / this.v.cam.z; if (K.has('ArrowLeft')) this.v.cam.x -= sp; if (K.has('ArrowRight')) this.v.cam.x += sp; if (K.has('ArrowUp')) this.v.cam.y -= sp; if (K.has('ArrowDown')) this.v.cam.y += sp; this.v.frame(dt); if (t - (this.mt || 0) > 220) { this.mt = t; this.v.minimap(this.mini); }
+    const K = this.keys, sp = dt * 520 / this.v.cam.z; if (K.has('ArrowLeft')) this.v.cam.x -= sp; if (K.has('ArrowRight')) this.v.cam.x += sp; if (K.has('ArrowUp')) this.v.cam.y -= sp; if (K.has('ArrowDown')) this.v.cam.y += sp; if (this.d.sim) this.v.why = this.d.sim.ul.filter((u) => u.o === this.me && !u.work && !u.dead).map((u) => { const q = this.d.sim.P[this.me].sq[u.sq], g = u.tg && !u.tg.dead ? u.tg : null; return { id: u.id, x: g ? g.x : u.prey && !u.prey.dead ? u.prey.x : q.gx, y: g ? g.y : u.prey && !u.prey.dead ? u.prey.y : q.gy, s: g ? '공격' : q.tbo ? '목표' : q.tx >= 0 ? (u.arr === q.ord ? '도착' : '명령') : '자동', f: q.f }; }); this.v.frame(dt); if (t - (this.mt || 0) > 220) { this.mt = t; this.v.minimap(this.mini); }
   }
 }
 export const jo = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 44032; return w + (c >= 0 && c % 28 ? a : b); };

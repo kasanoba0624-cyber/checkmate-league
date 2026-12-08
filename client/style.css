@@ -63,3 +63,4 @@ main.tree{display:flex;gap:1rem;padding-top:.3rem;overflow:hidden!important}.tv{
 
 #hud>*{transition:opacity .25s}.mate #hud>*:not(.feed){opacity:0!important}.mate .feed{top:auto;bottom:1.5rem}
 .wk .free{background:#b8f5c4;animation:gl 1s infinite}
+.ver{right:calc(.7rem + var(--sr));bottom:calc(7.4rem + var(--sb));color:#fff;font-size:1rem;opacity:.8;text-shadow:0 0 .2rem #000}
