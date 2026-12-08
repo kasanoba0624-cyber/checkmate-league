@@ -62,3 +62,4 @@ main.tree{display:flex;gap:1rem;padding-top:.3rem;overflow:hidden!important}.tv{
 .low .btn.big{padding:.5rem 0 .85rem}
 
 #hud>*{transition:opacity .25s}.mate #hud>*:not(.feed){opacity:0!important}.mate .feed{top:auto;bottom:1.5rem}
+.wk .free{background:#b8f5c4;animation:gl 1s infinite}

@@ -1,0 +1,11 @@
+// 이동 시험: 앞을 지정했을 때 곧장 가는지(경로 비율), 도리도리(방향 뒤집힘)하는지
+import { Sim } from '../shared/sim.js'; import { MAPS } from '../shared/maps.js';
+const K = ['pawn', 'spray', 'shield', 'sling', 'spear', 'knight', 'rook']; let worst = [];
+function run(map, n, f, dx, dy, build) {
+  const m = MAPS[map], s = new Sim({ map, seed: 7, players: Array.from({ length: m.n }, (_, i) => ({ name: 'p' + i, deck: K.map((k) => ({ k })) })) }); const p = s.P[0], h = p.home; p.gold = 1e5; p.cap = 40; for (let i = 0; i < n; i++) s.cmd(0, { c: 'buy', k: K[i % 7], n: 1 });
+  const sx = h.x + h.ux * 3, sy = h.y + h.uy * 3; s.cmd(0, { c: 'deploy', list: { ...p.res }, x: sx, y: sy, s: 0, f }); for (let i = 0; i < 20; i++) s.step();
+  const tx = h.x + h.ux * dx - h.uy * dy, ty = h.y + h.uy * dx + h.ux * dy; s.cmd(0, { c: 'order', s: 0, x: tx, y: ty }); const U = s.ul.filter((u) => u.o === 0 && !u.work), R = U.map((u) => ({ x0: u.x, y0: u.y, L: 0, flips: 0, last: null, px: u.x, py: u.y, off: 0 })); let arr = 0, idle = 0;
+  for (let k = 0; k < 900; k++) { s.step(); s.ev.length = 0; U.forEach((u, i) => { const r = R[i], mx = u.x - r.px, my = u.y - r.py, d = Math.hypot(mx, my); r.L += d; r.px = u.x; r.py = u.y; if (d > .012) { const a = Math.atan2(my, mx); if (r.last != null) { const q = Math.abs(Math.atan2(Math.sin(a - r.last), Math.cos(a - r.last))); if (q > 1.3) r.flips++; } r.last = a; } }); if (!arr && U.every((u) => Math.hypot(u.x - tx, u.y - ty) < 2.5 + Math.sqrt(n) * .35)) arr = s.t; if (arr && s.t > arr + 5) break; }
+  const direct = Math.hypot(tx - sx, ty - sy); const L = R.reduce((a, r) => a + r.L, 0) / R.length, st = R.reduce((a, r) => a + Math.hypot(r.px - r.x0, r.py - r.y0), 0) / R.length, fl = R.reduce((a, r) => a + r.flips, 0) / R.length; return { map: m.name, n, f, d: direct.toFixed(1), ratio: (L / Math.max(.5, st)).toFixed(2), flips: fl.toFixed(1), arrive: arr ? (arr - 1).toFixed(1) + 's' : '못감' };
+}
+for (const map of [0, 1, 3, 12, 14, 7]) for (const [n, f] of [[1, 0], [8, 0], [8, 1], [16, 3], [16, 5]]) { const r = run(map, n, f, 10, 3); console.log(Object.values(r).join('\t')); } console.log('가까운 곳'); for (const [n, f] of [[1, 0], [8, 0], [8, 2], [16, 4]]) console.log(Object.values(run(0, n, f, 5, 2)).join('\t'));

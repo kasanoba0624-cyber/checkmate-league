@@ -73,10 +73,10 @@ export class Sim {
     const p = this.P[pi]; if (!p || !p.alive || this.over) return false;
     switch (c.c) {
       case 'buy': { const D = UNITS[c.k]; if (!p.deck[c.k]) return false; let n = Math.max(1, Math.min(5, c.n | 0 || 1)), ok = 0; if (D.uniq) n = Math.min(n, 1); while (n-- > 0 && p.gold >= D.c) { if (D.uniq && p.uniq[c.k]) break; if (D.uniq) p.uniq[c.k] = 1; p.gold -= D.c; p.res[c.k] = (p.res[c.k] || 0) + 1; p.st.made++; ok++; } return ok; }
-      case 'worker': { const k = c.k === 'miner' ? 'miner' : 'farmer'; if (this.workers(pi) >= 8 || p.gold < p.nextW) return false; p.gold -= p.nextW; p.nextW += 50 * (1 - p.T.cheapW) | 0; this.addWorker(pi, k); return true; }
+      case 'worker': { const k = c.k === 'miner' ? 'miner' : 'farmer'; if (k === 'miner' && !this.workers(pi, 'miner')) { this.addWorker(pi, k); return true; } if (this.workers(pi) >= 8 || p.gold < p.nextW) return false; p.gold -= p.nextW; p.nextW += 50 * (1 - p.T.cheapW) | 0; this.addWorker(pi, k); return true; }
       case 'deploy': return this.deploy(p, c);
       case 'form': { const s = p.sq[c.s | 0]; if (s) s.f = Math.max(0, Math.min(6, c.f | 0)); return true; }
-      case 'order': { const list = c.s < 0 ? p.sq : [p.sq[c.s | 0]]; for (const s of list) { if (!s) continue; s.dest = -1; if (c.b) { s.tb = c.b | 0; s.tx = -1; } else if (c.x >= 0) { s.tb = 0; s.tx = Math.max(.5, Math.min(this.W - .5, +c.x)); s.ty = Math.max(.5, Math.min(this.H - .5, +c.y)); } else { s.tb = 0; s.tx = -1; } } for (const u of this.ul) if (u.o === pi && !u.work && (c.s < 0 || u.sq === c.s)) { u.tg = null; u.ig = 0; } return true; }
+      case 'order': { const list = c.s < 0 ? p.sq : [p.sq[c.s | 0]]; for (const s of list) { if (!s) continue; s.dest = -1; s.ord = (s.ord || 0) + 1; s.nx = 0; s.ax = null; if (c.b) { s.tb = c.b | 0; s.tx = -1; } else if (c.x >= 0) { s.tb = 0; s.tx = Math.max(.5, Math.min(this.W - .5, +c.x)); s.ty = Math.max(.5, Math.min(this.H - .5, +c.y)); } else { s.tb = 0; s.tx = -1; } } for (const u of this.ul) if (u.o === pi && !u.work && (c.s < 0 || u.sq === c.s)) { u.tg = null; u.ig = 0; } return true; }
       case 'build': return this.build(p, c.k, c.x | 0, c.y | 0);
       case 'herb': { const h = c.i | 0, H = HERBS[h]; if (!H || !p.herb[h]) return false; p.herb[h]--; const dur = 20 + p.T.hdur; if (h === 0 || h === 3) p.atkT = Math.max(p.atkT, this.t + dur); if (h === 1 || h === 3) p.defT = Math.max(p.defT, this.t + dur); if (h === 2) for (const u of this.ul) if (u.o === pi) u.hp = Math.min(u.max, u.hp + u.max * (.25 + p.T.hHeal)); this.morale(p, H.m + p.T.hMor); this.E('herb', pi, h); return true; }
       case 'ex': { const i = c.i | 0; if (i < 0) { let s = 0; for (let j = 0; j < 5; j++) s += this.sell(p, j, p.ore[j]); return s > 0; } return this.sell(p, i, c.n ? Math.min(c.n, p.ore[i]) : p.ore[i]) > 0; }
@@ -119,8 +119,24 @@ export class Sim {
   }
   // 흐름을 따라 갈 다음 칸
   nextCell(u, d) { const x = u.x | 0, y = u.y | 0, W = this.W, i = y * W + x; let b = d[i], bi = -1; for (let k = 0; k < 8; k++) { const X = x + DX[k], Y = y + DY[k]; if (X < 0 || Y < 0 || X >= W || Y >= this.H) continue; const j = Y * W + X; if (d[j] >= b) continue; if (k > 3 && (!this.walk(u.o, y * W + X, u.fly) || !this.walk(u.o, Y * W + x, u.fly))) continue; b = d[j]; bi = j; } return bi; }
+  // 곧장 갈 수 있는 길인지 (몸 너비까지 본다)
+  los(o, x0, y0, x1, y1, fly, short = 0) {
+    let dx = x1 - x0, dy = y1 - y0; const L = hyp(dx, dy) - short; if (L <= .1) return true; const D = hyp(dx, dy); dx /= D; dy /= D; const s0 = this.idx(x0, y0), px = -dy * .28, py = dx * .28, ok = (x, y) => { const i = this.idx(x, y); return i === s0 || (i >= 0 && this.walk(o, i, fly)); };
+    for (let k = .2; ; k += .25) { const q = Math.min(k, L), x = x0 + dx * q, y = y0 + dy * q; if (!ok(x, y) || !ok(x + px, y + py) || !ok(x - px, y - py)) return false; if (q >= L) return true; }
+  }
+  // 다음에 향할 지점: 보이는 데까지 가장 먼 곳. 적 건축물이 막으면 b
+  way(o, x, y, dest, gx, gy) {
+    if (this.los(o, x, y, gx, gy)) return { x: gx, y: gy }; const d = this.flow(o, dest), W = this.W; let cx = x, cy = y, best = null;
+    for (let k = 0; k < 24; k++) { const c = this.nextCell({ x: cx, y: cy, o, fly: 0 }, d); if (c < 0) break; if (!this.walk(o, c)) { const b = this.B.get(this.bat[c]); if (!best || hyp(best.x - x, best.y - y) < .45) return { x, y, b }; break; } cx = (c % W) + .5; cy = (c / W | 0) + .5; if (k === 0 || this.los(o, x, y, cx, cy)) best = { x: cx, y: cy }; else break; }
+    return best;
+  }
+  // 목적지로 걷기. 막은 건축물을 돌려준다
+  nav(u, dest, gx, gy, v, dt) {
+    if (u.fly) { this.moveTo(u, gx - u.x, gy - u.y, v, dt); return null; }
+    if (!u.wp || u.wpD !== dest || this.tick >= u.wpT || hyp(u.wp.x - u.x, u.wp.y - u.y) < .2) { u.wp = this.way(u.o, u.x, u.y, dest, gx, gy); u.wpD = dest; u.wpT = this.tick + 6 + u.id % 3; } const w = u.wp; if (!w) return null; if (w.b) { u.wp = null; return w.b; } this.moveTo(u, w.x - u.x, w.y - u.y, v, dt); return null;
+  }
   moveTo(u, dx, dy, sp, dt) {
-    const L = hyp(dx, dy); if (L < 1e-4) return; dx /= L; dy /= L; const st = Math.min(sp * dt, L); const nx = u.x + dx * st, ny = u.y + dy * st; u.face = Math.atan2(dy, dx); u.mv = this.tick;
+    const L = hyp(dx, dy); if (L < 1e-4) return; dx /= L; dy /= L; const st = Math.min(sp * dt, L); const nx = u.x + dx * st, ny = u.y + dy * st; { let k = Math.atan2(dy, dx) - u.face; k = Math.atan2(Math.sin(k), Math.cos(k)); u.face += Math.max(-.5, Math.min(.5, k * .35)); } u.mv = this.tick;
     this.tryPos(u, nx, ny);
   }
   tryPos(u, nx, ny) {
@@ -156,7 +172,7 @@ export class Sim {
     if (u.sib) { const v = this.U.get(u.sib); if (v && !v.dead) { v.solo = 1; if (v.noslot) { v.noslot = 0; } v.sib = 0; } }
     if (u.k === 'golem') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, w = this.addU('pawn', u.o, u.x + Math.cos(a) * .8, u.y + Math.sin(a) * .8, { sq: u.sq, noslot: 1, noBar: 1, c: { lv: 1, st: 1 } }); if (!this.walk(w.o, this.idx(w.x, w.y))) { w.x = u.x; w.y = u.y; } this.E('spawn', w.id, 'pawn', w.x, w.y, u.o); }
     if (!u.work && u.k !== 'skel' && u.k !== 'decoy') for (const g of this.ul) if (g.k === 'grave' && !g.dead && hyp(g.x - u.x, g.y - u.y) < 5.5) { let c = 0; for (const s of this.ul) if (s.own === g.id && !s.dead) c++; if (c < 4) { const s = this.addU('skel', g.o, u.x, u.y, { sq: g.sq, noslot: 1, noBar: 1 }); s.own = g.id; s.hp = s.max = s.max * g.mul; s.mul = g.mul; this.E('spawn', s.id, 'skel', s.x, s.y, g.o); break; } }
-    if (u.work) { if (!this.workers(u.o, u.k)) { if (u.k === 'miner') p.minerRespawn = this.t + 10; else p.farmRespawn = this.t + 15; } p.nextW = Math.max(p.W0, p.nextW - 50); }
+    if (u.work) { if (!this.workers(u.o, u.k)) { if (u.k === 'miner') this.E('nominer', u.o); else p.farmRespawn = this.t + 15; } p.nextW = Math.max(p.W0, p.nextW - 50); }
   }
   razed(b, by, au) {
     if (b.dead) return; b.hp = 0; const ow = b.o; this.E('raze', b.id, b.k, b.x, b.y, ow); this.delB(b);
@@ -222,23 +238,33 @@ export class Sim {
         else { // 가장 가까운 상대 코어
           let cx = 0, cy = 0; for (const u of us) { cx += u.x; cy += u.y; } cx /= us.length; cy /= us.length; let best = null, bd = 1e9; for (const e of this.P) { if (!e.alive || e === p) continue; const d = hyp(e.home.x - cx, e.home.y - cy) - (q.auto === e.i ? 4 : 0); if (d < bd) { bd = d; best = e; } } if (best) { q.auto = best.i; q.dest = best.core.ty * this.W + best.core.tx; } else q.dest = -1;
         }
-        if (q.dest >= 0 && q.f) { // 진법 자리 계산
-          const d = this.flow(p.i, q.dest); us.sort((a, b) => d[this.idx(a.x, a.y)] - d[this.idx(b.x, b.y)]); const m = us[us.length >> 1]; q.ax = m.x; q.ay = m.y; const c = this.nextCell(m, d); let fx = Math.cos(m.face), fy = Math.sin(m.face); if (c >= 0) { const dx = (c % this.W) + .5 - m.x, dy = (c / this.W | 0) + .5 - m.y, L = hyp(dx, dy) || 1; fx = fx * .6 + dx / L * .4; fy = fy * .6 + dy / L * .4; }
-          if (q.fx == null) { q.fx = fx; q.fy = fy; } q.fx = q.fx * .7 + fx * .3; q.fy = q.fy * .7 + fy * .3; const L = hyp(q.fx, q.fy) || 1; q.fx /= L; q.fy /= L; let mn = 9; const rk = (u) => u.D.role === 'front' ? 0 : u.D.role === 'siege' || u.D.role === 'raid' ? 1 : 2; const ord = us.filter((u) => hyp(u.x - m.x, u.y - m.y) < 8 && u.k !== 'boom' && u.k !== 'thief').sort((a, b) => rk(a) - rk(b) || a.id - b.id); q.sp = 9; ord.forEach((u, i) => { mn = Math.min(mn, this.speed(u)); const [a, b] = slot(q.f, i, ord.length); u.fa = a; u.fb = b; u.fq = this.tick; }); q.sp = mn;
-        }
+        if (q.dest < 0) continue; if (tb || q.tx < 0) { q.gx = (q.dest % this.W) + .5; q.gy = (q.dest / this.W | 0) + .5; } else if (this.idx(q.tx, q.ty) === q.dest) { q.gx = q.tx; q.gy = q.ty; } else { q.gx = (q.dest % this.W) + .5; q.gy = (q.dest / this.W | 0) + .5; }
+        // 도착해서 설 자리: 가까운 기물부터 안쪽, 한 번 정하면 안 바꾼다
+        if (q.tx >= 0) { const nw = us.filter((u) => u.so !== q.ord); if (nw.length) { nw.sort((a, b) => hyp(a.x - q.gx, a.y - q.gy) - hyp(b.x - q.gx, b.y - q.gy)); for (const u of nw) { u.so = q.ord; u.arr = -1; u.wt2 = 0; const i = q.nx = (q.nx || 0) + 1, r = .68 * Math.sqrt(i - 1), A = i * 2.39996, x = q.gx + Math.cos(A) * r, y = q.gy + Math.sin(A) * r; if (i > 1 && this.los(p.i, q.gx, q.gy, x, y, u.fly)) { u.px = x; u.py = y; } else { u.px = q.gx; u.py = q.gy; } } } }
+        if (q.f) this.march(p, q, us); else q.ax = null;
       }
     }
   }
+  // 진법 행군: 보이지 않는 기준점이 길을 앞서 걷고 부대원은 정해진 자리를 따라간다
+  march(p, q, us) {
+    const M = us.filter((u) => !u.fly && (u.k !== 'boom' && u.k !== 'thief' || q.tx >= 0 || q.tbo)); if (!M.length) { q.ax = null; return; } const sig = q.f + ':' + M.map((u) => u.id).join(); if (q.sig !== sig) { q.sig = sig; const rk = (u) => u.D.role === 'front' ? 0 : u.D.role === 'siege' || u.D.role === 'raid' ? 1 : 2; M.slice().sort((a, b) => rk(a) - rk(b) || a.id - b.id).forEach((u, i) => { const [a, b] = slot(q.f, i, M.length); u.fa = a; u.fb = b; }); }
+    const d = this.flow(p.i, q.dest); let G = q.ax == null ? [] : M.filter((u) => hyp(u.x - q.ax, u.y - q.ay) < 6); if (!G.length) { let m = M[0]; for (const u of M) if (d[this.idx(u.x, u.y)] < d[this.idx(m.x, m.y)]) m = u; G = M.filter((u) => hyp(u.x - m.x, u.y - m.y) < 6); let x = 0, y = 0; for (const u of G) { x += u.x; y += u.y; } x /= G.length; y /= G.length; const i = this.idx(x, y); if (i < 0 || !this.walk(p.i, i)) { x = m.x; y = m.y; } q.ax = x; q.ay = y; q.fx = null; q.end = 0; }
+    let fight = 0, lag = 0, sp = 9; for (const u of G) { u.fq = this.tick; if (u.tg && !u.tg.dead) fight++; sp = Math.min(sp, this.speed(u)); } q.sp = sp; q.vx = q.vy = 0; q.blk = null;
+    if (fight > G.length * .25) { let x = 0, y = 0; for (const u of G) { x += u.x; y += u.y; } x /= G.length; y /= G.length; const i = this.idx(x, y); if (i >= 0 && this.walk(p.i, i)) { q.ax = x; q.ay = y; } q.end = 0; return; }
+    let ex = q.gx - q.ax, ey = q.gy - q.ay; if (q.tx >= 0 && hyp(ex, ey) < .3) { q.end = 1; return; } const w = this.way(p.i, q.ax, q.ay, q.dest, q.gx, q.gy); if (!w) return; if (w.b) { q.blk = w.b; return; } q.end = 0; ex = w.x - q.ax; ey = w.y - q.ay; const L = hyp(ex, ey) || 1; ex /= L; ey /= L; if (q.fx == null) { q.fx = ex; q.fy = ey; } else { q.fx = q.fx * .65 + ex * .35; q.fy = q.fy * .65 + ey * .35; const F = hyp(q.fx, q.fy); if (F < .05) { q.fx = ex; q.fy = ey; } else { q.fx /= F; q.fy /= F; } }
+    for (const u of G) { const [x, y] = this.spot(q, u); lag += Math.max(0, (x - u.x) * q.fx + (y - u.y) * q.fy); } lag /= G.length; const v = Math.min(L, sp * .25 * (lag < .9 ? 1 : lag < 2 ? .6 : .2)); q.vx = ex * v; q.vy = ey * v; q.ax += q.vx; q.ay += q.vy;
+  }
+  spot(q, u) { const k = 1 - (this.tick % 5) / 5, x = q.ax - q.vx * k + q.fx * u.fa - q.fy * u.fb, y = q.ay - q.vy * k + q.fy * u.fa + q.fx * u.fb; return [x, y]; }
   hiddenTo(u, o) { // 숨은 기물인지 (상대가 볼 수 없는지)
     if (u.o === o) return false; if (u.hid && !u.seen) return true; if (this.ter[this.idx(u.x, u.y)] === 3 && this.t - u.lastA > 1.2 && !u.seen) return true; return false;
   }
   targetable(u, v) { if (v.dead || v.leap || v.inv > this.t + .2) return false; if (u.D.r <= 1.5 && v.fly && !u.fly && !(v.ground > this.t)) return false; return true; }
   acquire(u) {
-    const p = this.P[u.o], s = p.sq[u.sq], rng = this.range(u); let ag = Math.max(4.2, rng + 1.4); if (s.tbo) ag = Math.max(2.4, rng); let best = null, bd = 1e9; const bang = u.k === 'boom';
-    if (bang) { let b0 = null, bb = 1e9; for (const b of this.bl) { if (b.o === u.o || b.o < 0 || b.k === 'trap') continue; const d = hyp(b.x - u.x, b.y - u.y) - (b === s.tbo ? 100 : 0); if (d < bb) { bb = d; b0 = b; } } u.tg = b0; return; }
-    if (u.k === 'thief') { let b0 = null, bb = 1e9; for (const v of this.ul) if (v.work && v.o !== u.o && !v.dead) { const d = hyp(v.x - u.x, v.y - u.y); if (d < bb) { bb = d; b0 = v; } } if (b0) u.prey = b0; else u.prey = null; if (b0 && bb < 5) { u.tg = b0; return; } ag = 2; }
-    this.near(u.x, u.y, ag, (v) => { if (v.o === u.o || !this.targetable(u, v)) return; let d = hyp(v.x - u.x, v.y - u.y); if (v.id === u.ig) return; const hd = (v.hid || this.ter[this.idx(v.x, v.y)] === 3 && this.t - v.lastA > 1.2); if (hd) { if (d > 1.9) return; } if (v.work && u.k !== 'thief') return; if (v.k === 'golem' || v.k === 'decoy') d -= 3; if (u.D.r > 2 && v.hp < v.max * .4) d -= .5; if (d < bd) { bd = d; best = v; } });
-    let bb = null, b2 = 1e9; const br = s.tbo ? 1.6 : Math.max(3, rng + .6); for (const b of this.bl) { if (b.o === u.o || b.o < 0 || b.k === 'trap' || b.id === u.ig) continue; let d = hyp(b.x - u.x, b.y - u.y) - b.rad; if (d > Math.max(br, rng + .4)) continue; if (b === s.tbo) d -= 4; else if (s.tbo && b.k !== 'tower' && b.k !== 'gun') continue; if (b.k === 'tower' || b.k === 'gun') d -= 1; if (b.k === 'core') d -= .5; if (b.k === 'wall' || b.k === 'gate') d += 3; if (d < b2) { b2 = d; bb = b; } }
+    const p = this.P[u.o], s = p.sq[u.sq], rng = this.range(u); let ag = Math.max(4.2, rng + 1.4); const moving = s.tx >= 0 && !s.tbo && u.arr !== s.ord, hold = s.tx >= 0 && !s.tbo && !moving, melee = u.D.r <= 2 && !u.fly; if (s.tbo) ag = Math.max(2.4, rng); if (moving) ag = Math.max(1.8, rng); let best = null, bd = 1e9; const bang = u.k === 'boom';
+    if (bang && moving) { u.tg = null; return; } if (bang) { let b0 = null, bb = 1e9; for (const b of this.bl) { if (b.o === u.o || b.o < 0 || b.k === 'trap') continue; const d = hyp(b.x - u.x, b.y - u.y) - (b === s.tbo ? 100 : 0); if (d < bb) { bb = d; b0 = b; } } u.tg = b0; return; }
+    if (u.k === 'thief') { if (s.tx >= 0 || s.tbo) u.prey = null; } if (u.k === 'thief' && !(s.tx >= 0 || s.tbo)) { let b0 = null, bb = 1e9; for (const v of this.ul) if (v.work && v.o !== u.o && !v.dead) { const d = hyp(v.x - u.x, v.y - u.y); if (d < bb) { bb = d; b0 = v; } } if (b0) u.prey = b0; else u.prey = null; if (b0 && bb < 5) { u.tg = b0; return; } ag = 2; }
+    this.near(u.x, u.y, ag, (v) => { if (v.o === u.o || !this.targetable(u, v)) return; let d = hyp(v.x - u.x, v.y - u.y); if (v.id === u.ig) return; const hd = (v.hid || this.ter[this.idx(v.x, v.y)] === 3 && this.t - v.lastA > 1.2); if (hd) { if (d > 1.9) return; } if (v.work && u.k !== 'thief') return; if (hold && hyp(v.x - u.px, v.y - u.py) > 6.5) return; if (melee && d > 1.4 && !this.los(u.o, u.x, u.y, v.x, v.y, 0, .3)) return; if (v === u.tg) d -= 1; if (v.k === 'golem' || v.k === 'decoy') d -= 3; if (u.D.r > 2 && v.hp < v.max * .4) d -= .5; if (d < bd) { bd = d; best = v; } });
+    let bb = null, b2 = 1e9; const br = s.tbo ? 1.6 : Math.max(3, rng + .6); if (!moving) for (const b of this.bl) { if (b.o === u.o || b.o < 0 || b.k === 'trap' || b.id === u.ig) continue; let d = hyp(b.x - u.x, b.y - u.y) - b.rad; if (d > Math.max(br, rng + .4)) continue; if (melee && d > 1 && !this.los(u.o, u.x, u.y, b.x, b.y, 0, b.rad + .5)) continue; if (b === u.tg) d -= 1; if (b === s.tbo) d -= 4; else if (s.tbo && b.k !== 'tower' && b.k !== 'gun') continue; if (b.k === 'tower' || b.k === 'gun') d -= 1; if (b.k === 'core') d -= .5; if (b.k === 'wall' || b.k === 'gate') d += 3; if (d < b2) { b2 = d; bb = b; } }
     const obj = s.tbo && (s.tbo.k === 'rubble' || s.tbo.k === 'bridge') && hyp(s.tbo.x - u.x, s.tbo.y - u.y) < rng + 1 ? s.tbo : null;
     if (obj) bb = obj;
     if (best && bb && u.D.role === 'siege' && b2 < rng + .5 && bd > 1.6) u.tg = bb; else u.tg = best || bb || null;
@@ -250,7 +276,7 @@ export class Sim {
     if (u.leap) { const L = u.leap; L.t += dt; const k = Math.min(1, L.t / L.T); u.x = L.x0 + (L.x1 - L.x0) * k; u.y = L.y0 + (L.y1 - L.y0) * k; if (k >= 1) { u.leap = null; L.f && L.f(); } return; }
     if (u.work) return this.worker(u, dt);
     if (u.stun > t) return; if (u.k === 'decoy') { if (t > u.ttl) this.kill(u, -1); return; }
-    if ((this.tick + u.id) % 6 === 0) { const tg = u.tg; const keep = tg && !tg.dead && !tg.isB && tg.o !== u.o && this.targetable(u, tg) && hyp(tg.x - u.x, tg.y - u.y) < this.range(u) + 1.5 && this.rng() < .7; if (!keep) this.acquire(u); if (u.hid && t - u.lastA < 9) { u.hid = 0; } u.seen = 0; }
+    if ((this.tick + u.id) % 6 === 0) { const tg = u.tg; const keep = tg && !tg.dead && !tg.isB && tg.o !== u.o && this.targetable(u, tg) && hyp(tg.x - u.x, tg.y - u.y) < this.range(u) + 1.5 && (this.reach(u, tg) || (this.tick + u.id) % 24); if (!keep) this.acquire(u); if (u.hid && t - u.lastA < 9) { u.hid = 0; } u.seen = 0; }
     if (u.ab > 0) u.ab -= dt * (1 + this.P[u.o].T.abcd); if (u.cd > 0) u.cd -= dt * u.aS * (1 + (this.P[u.o].morale - 50) * .003) * (u.solo ? 1.6 : 1);
     this.support(u, dt);
     let tg = u.tg; if (tg && (tg.dead || tg.o === u.o || (tg.isB && tg.o === -1))) tg = u.tg = null; if (u.ig && t > u.igT) u.ig = 0;
@@ -266,18 +292,19 @@ export class Sim {
     }
     // 부대 이동
     const q = this.P[u.o].sq[u.sq]; let dest = q.dest; if (u.k === 'boom' && tg) dest = tg.ty * this.W + tg.tx; if (u.k === 'thief' && u.prey && !u.prey.dead) dest = this.idx(this.P[u.prey.o].home.x - this.P[u.prey.o].home.ux * 2.2, this.P[u.prey.o].home.y - this.P[u.prey.o].home.uy * 2.2);
-    if (dest < 0) return;
-    if (u.fly) { const x = (dest % this.W) + .5, y = (dest / this.W | 0) + .5; let dx = x - u.x, dy = y - u.y; if (q.tx >= 0 && hyp(dx, dy) < 1.2) return; this.moveTo(u, dx, dy, sp, dt); return; }
-    const d = this.flow(u.o, dest), here = this.idx(u.x, u.y); if (q.tx >= 0 && !q.tbo && u.k !== 'boom' && d[here] < 10 + 6 * Math.sqrt(q.n || 1)) return;
-    const c = this.nextCell(u, d); if (c < 0) { if (d[here] >= BIG) { const x = (dest % this.W) + .5, y = (dest / this.W | 0) + .5; this.moveTo(u, x - u.x, y - u.y, sp, dt); } return; }
-    if (!this.walk(u.o, c)) { const b = this.B.get(this.bat[c]); if (b && b.o !== u.o) { u.tg = b; u.ig = 0; return; } }
-    const c2x = (c % this.W) + .5, c2y = (c / this.W | 0) + .5; let dx = c2x - u.x, dy = c2y - u.y; const L = hyp(dx, dy) || 1; dx /= L; dy /= L; let v = sp;
-    // 두 칸 앞까지 봐서 모서리를 부드럽게
-    const n2 = this.nextCell({ x: c2x, y: c2y, o: u.o, fly: 0 }, d); if (n2 >= 0 && L < 1) { let ex = (n2 % this.W) + .5 - u.x, ey = (n2 / this.W | 0) + .5 - u.y; const E = hyp(ex, ey) || 1; dx = dx * .55 + ex / E * .45; dy = dy * .55 + ey / E * .45; }
-    if (q.f && u.fq > this.tick - 12 && q.ax != null) { const sx = q.ax + q.fx * u.fa - q.fy * u.fb, sy = q.ay + q.fy * u.fa + q.fx * u.fb; let ex = sx - u.x, ey = sy - u.y; const along = ex * q.fx + ey * q.fy; const D = hyp(ex, ey); if (D < 7) { v = Math.max(.25, Math.min(sp * 1.1, q.sp + along * .7)); const si = this.idx(sx, sy); if (si >= 0 && this.walk(u.o, si)) { const k = Math.min(.75, D * .35); dx = dx * (1 - k) + ex / (D || 1) * k; dy = dy * (1 - k) + ey / (D || 1) * k; } } }
-    this.moveTo(u, dx, dy, 99, dt * v / 99 * 1); const mvx = hyp(u.x - u.x0, u.y - u.y0); if (mvx < v * dt * .25) this.moveTo(u, c2x - u.x, c2y - u.y, v, dt);
+    if (dest < 0) return; const own = dest !== q.dest; let gx = own ? (dest % this.W) + .5 : q.gx ?? (dest % this.W) + .5, gy = own ? (dest / this.W | 0) + .5 : q.gy ?? (dest / this.W | 0) + .5, v = sp, form = !own && q.f && q.ax != null && q.fx != null && u.fa != null && this.tick - u.fq < 8;
+    if (form) { // 진법 자리로
+      if (q.blk && !q.blk.dead && q.blk.o !== u.o && hyp(q.blk.x - u.x, q.blk.y - u.y) < 5) { u.tg = q.blk; u.ig = 0; return; }
+      let [x, y] = this.spot(q, u); if (!this.los(u.o, q.ax, q.ay, x, y)) { x = q.ax; y = q.ay; } const ex = x - u.x, ey = y - u.y, D = hyp(ex, ey), al = ex * q.fx + ey * q.fy; if (q.end && (D < .3 || u.arr === q.ord && D < 1.2)) { u.arr = q.ord; return; } if (D < .12 || (!q.end && al < 0 && D < 1.3)) { if (!q.end) u.face = Math.atan2(q.fy, q.fx); return; } v = Math.min(sp * 1.15, (q.vx || q.vy ? q.sp : .6) + D * 1.6); if (q.end && this.slowed(u, dt, v) && D < 2) { u.arr = q.ord; return; }
+      if (this.los(u.o, u.x, u.y, x, y)) { const f0 = u.face; this.moveTo(u, ex, ey, v, dt); if (!q.end && D < .8) { let k = Math.atan2(q.fy, q.fx) - f0; k = Math.atan2(Math.sin(k), Math.cos(k)); u.face = f0 + k * .2; } } else { const b = this.nav(u, dest, gx, gy, sp, dt); if (b && b.o !== u.o) { u.tg = b; u.ig = 0; } }
+    } else {
+      if (!own && q.tx >= 0 && !q.tbo && u.so === q.ord) { gx = u.px; gy = u.py; const D = hyp(gx - u.x, gy - u.y); if (D < .25 || (u.arr === q.ord && D < 1.4) || (D < 2.2 && this.slowed(u, dt, v))) { u.arr = q.ord; return; } if (D > 3) u.wt2 = 0; }
+      const b = this.nav(u, dest, gx, gy, v, dt); if (b && b.o !== u.o) { u.tg = b; u.ig = 0; return; }
+    }
     if (u.k === 'spray') this.paint(u);
   }
+  // 거의 못 움직이고 있으면(자리가 꽉 참) 참
+  slowed(u, dt, v) { const d = hyp(u.x - (u.lx ?? u.x), u.y - (u.ly ?? u.y)); u.lx = u.x; u.ly = u.y; u.wt2 = d < v * dt * .35 ? (u.wt2 || 0) + dt : Math.max(0, (u.wt2 || 0) - dt * .5); return u.wt2 > .45; }
   worker(u, dt) {
     const p = this.P[u.o], h = p.home; if (u.stun > this.t) return; let sp = 1; if (u.k === 'miner') sp = (1 + .25 * Math.min(4, this.drills(u.o))) * (1 + p.T.mspd); else sp = (1 + .25 * Math.min(4, this.fields(u.o))) * (1 + p.T.fspd) * (this.map.special === 'oasis' ? 1.25 : 1);
     u.wt += dt * sp; if (u.wt >= u.work) { u.wt -= u.work; if (u.k === 'miner') this.mine(p, u); else this.farm(p, u); }
@@ -290,7 +317,7 @@ export class Sim {
   }
   farm(p, u) { const w = HERBS.map((h) => h.p); w[3] *= 1 + p.T.goldH; let r = this.rng() * w.reduce((a, b) => a + b), i = 0; while ((r -= w[i]) > 0 && i < 3) i++; p.herb[i] = Math.min(10, p.herb[i] + 1); this.E('crop', p.i, i, u.id); }
   separate() {
-    for (const u of this.ul) { if (u.work || u.leap || u.dead) continue; let px = 0, py = 0; this.near(u.x, u.y, u.rad + .4, (v) => { if (v === u || v.work || v.leap || v.fly !== u.fly) return; let dx = u.x - v.x, dy = u.y - v.y, d = hyp(dx, dy), m = u.rad + v.rad; if (d >= m) return; if (d < .01) { dx = Math.cos(u.id); dy = Math.sin(u.id); d = 1; } const k = (m - d) / m * (v.rad / (u.rad + v.rad)) * (v.o === u.o ? .5 : .7); px += dx / d * k; py += dy / d * k; }); if (px || py) { const L = hyp(px, py), m = Math.min(.14, L); this.tryPos(u, u.x + px / L * m, u.y + py / L * m); } }
+    for (const u of this.ul) { if (u.work || u.leap || u.dead) continue; let px = 0, py = 0; this.near(u.x, u.y, u.rad + .4, (v) => { if (v === u || v.work || v.leap || v.fly !== u.fly) return; let dx = u.x - v.x, dy = u.y - v.y, d = hyp(dx, dy), m = u.rad + v.rad; if (d >= m * .93) return; if (d < .01) { dx = Math.cos(u.id); dy = Math.sin(u.id); d = 1; } const k = (m - d) / m * (v.rad / (u.rad + v.rad)) * (v.o === u.o ? .5 : .7); px += dx / d * k; py += dy / d * k; }); if (px || py) { const L = hyp(px, py), m = Math.min(.07, L * .6); this.tryPos(u, u.x + px / L * m, u.y + py / L * m); } }
     // 함정
     if (this.tick % 4 === 0) for (const b of this.bl.slice()) if (b.k === 'trap' && b.bt <= 0 && b.o >= 0) { let v = null; this.near(b.x, b.y, .25, (u) => { if (u.o !== b.o && !u.fly && !u.work) v = u; }); if (v) { this.E('trap', b.x, b.y); this.delB(b); this.hit({ o: b.o, x: b.x, y: b.y }, v, 120 * (1 + this.P[b.o].T.trap), { heavy: 1 }); v.stun = Math.max(v.stun, this.t + 1.5); } }
   }
@@ -359,7 +386,7 @@ export class Sim {
     const s = { t: Math.round(t * 100) / 100, u, b, q: this.ops.map((q) => [q.x, q.y, q.r, q.o, q.by, Math.round(q.p * 100), q.k]), P: this.P.map((p) => [p.alive ? 1 : 0, p.core && !p.core.dead ? Math.max(0, Math.round(p.core.hp / p.core.max * 1000) / 10) : 0, Math.round(p.morale), this.army(p.i), (p.atkT > t ? 1 : 0) | (p.defT > t ? 2 : 0), p.place, p.st.kill, p.st.raze]), d: this.dyn, tv: this.terVer };
     return s;
   }
-  priv(pi) { const p = this.P[pi]; return { gold: Math.floor(p.gold), ore: p.ore, auto: p.auto, herb: p.herb, res: p.res, cap: p.cap, w: p.nextW, wk: [this.workers(pi, 'farmer'), this.workers(pi, 'miner')], sq: p.sq.slice(0, p.nsq).map((q) => [q.f, q.tb, Math.round(q.tx * 10) / 10, Math.round(q.ty * 10) / 10, q.n || 0]), uq: p.uniq, nsq: p.nsq }; }
+  priv(pi) { const p = this.P[pi]; return { gold: Math.floor(p.gold), ore: p.ore, auto: p.auto, herb: p.herb, res: p.res, cap: p.cap, w: p.nextW, fm: this.workers(pi, 'miner') ? 0 : 1, wk: [this.workers(pi, 'farmer'), this.workers(pi, 'miner')], sq: p.sq.slice(0, p.nsq).map((q) => [q.f, q.tb, Math.round(q.tx * 10) / 10, Math.round(q.ty * 10) / 10, q.n || 0]), uq: p.uniq, nsq: p.nsq }; }
   terrStr() { let s = ''; for (let i = 0; i < this.N; i++) { const o = this.terr[i], sp = this.spO[i] >= 0 && this.spT[i] > this.t ? 1 : 0; s += o < 0 ? '.' : String.fromCharCode(65 + o + (sp ? 16 : 0)); } return s; }
 }
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1];

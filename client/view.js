@@ -55,7 +55,7 @@ export class View {
   setTerr(s) { const o = this.terr; if (o) for (let i = 0; i < s.length; i++) if (o[i] !== s[i]) this.terT[i] = this.t; this.terr = s; this.miniDirty = 1; }
   feed(s, now) {
     this.st = s.t; this.snapI = clamp(lerp(this.snapI, now - this.lastSnap, .2), .04, .25); this.lastSnap = now; this.P = s.P; this.ops = s.q; if (this.dyn !== s.d) { this.dyn = s.d; this.dynT = this.t; } const seen = new Set(), a = s.u;
-    for (let i = 0; i < a.length; i += 8) { const id = a[i]; seen.add(id); let u = this.U.get(id); const x = a[i + 3] / 32, y = a[i + 4] / 32; if (!u) { const D = UNITS[UK[a[i + 1]]]; u = { id, k: UK[a[i + 1]], D, o: a[i + 2], x, y, ph: R(id) * 6, hitT: -9, atkT: -9, born: this.t, dir: 1, z: 0 }; this.U.set(id, u); } u.fx = u.x; u.fy = u.y; u.nx = x; u.ny = y; u.it = 0; if (hyp(x - u.x, y - u.y) > 4) { u.x = u.fx = x; u.y = u.fy = y; } u.hp = a[i + 5]; u.f = a[i + 6]; u.face = a[i + 7] / 20; const c = Math.cos(u.face); if (Math.abs(c) > .2) u.dir = c > 0 ? 1 : -1; }
+    for (let i = 0; i < a.length; i += 8) { const id = a[i]; seen.add(id); let u = this.U.get(id); const x = a[i + 3] / 32, y = a[i + 4] / 32; if (!u) { const D = UNITS[UK[a[i + 1]]]; u = { id, k: UK[a[i + 1]], D, o: a[i + 2], x, y, ph: R(id) * 6, hitT: -9, atkT: -9, born: this.t, dir: 1, z: 0 }; this.U.set(id, u); } u.fx = u.x; u.fy = u.y; u.nx = x; u.ny = y; u.it = 0; if (hyp(x - u.x, y - u.y) > 4) { u.x = u.fx = x; u.y = u.fy = y; } u.hp = a[i + 5]; u.f = a[i + 6]; u.face = a[i + 7] / 20; const c = Math.cos(u.face); const nd = Math.abs(c) < .3 ? u.dir : c > 0 ? 1 : -1; if (nd === u.dir) u.dt = 0; else { u.dt = (u.dt || now) ; if (now - u.dt > .25) { u.dir = nd; u.dt = 0; } } }
     for (const [id, u] of this.U) if (!seen.has(id)) this.U.delete(id);
     const bs = new Set(), b = s.b; for (let i = 0; i < b.length; i += 8) { const id = b[i]; bs.add(id); let q = this.B.get(id); if (!q) { const k = BK[b[i + 1]]; q = { id, k, D: BUILDS[k], x: b[i + 3] + .5, y: b[i + 4] + .5, tx: b[i + 3], ty: b[i + 4], hitT: -9, born: this.t, isB: 1, o: b[i + 2] }; this.B.set(id, q); } if (q.o !== b[i + 2]) { q.o = b[i + 2]; q.born = this.t; } q.hp = b[i + 5]; q.pr = b[i + 6]; q.stun = b[i + 7]; } for (const [id] of this.B) if (!bs.has(id)) this.B.delete(id);
   }
@@ -116,6 +116,7 @@ export class View {
   focus(x, y, z, T = 1) { this.camTo = { x, y, z, T, t: 0, x0: this.cam.x, y0: this.cam.y, z0: this.cam.z }; }
   // ---- 그리기 ----
   frame(dt) {
+    if (this.cv.clientWidth !== this.vw || this.cv.clientHeight !== this.vh) this.resize();
     if (this.hold > 0) { this.hold -= dt; dt *= .08; } const rdt = dt; dt *= this.slow; this.t += dt; const x = this.x, c = this.cam, t = this.t;
     if (this.camTo) { const q = this.camTo; q.t += rdt; const k = Math.min(1, q.t / q.T), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; c.x = lerp(q.x0, q.x, e); c.y = lerp(q.y0, q.y, e); c.z = lerp(q.z0, q.z, e); if (k >= 1) this.camTo = null; } this.clampCam();
     this.shake = Math.max(0, this.shake - rdt * 1.9); const sh = this.shake * this.shake * 22; this.ox = (Math.random() - .5) * sh; this.oy = (Math.random() - .5) * sh; const z = c.z, zy = z * YK; x.setTransform(this.d, 0, 0, this.d, 0, 0);

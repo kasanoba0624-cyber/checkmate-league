@@ -7,7 +7,7 @@ export class Bot {
     const s = this.s, p = s.P[this.i]; if (!p.alive || s.over || s.t < this.next) return; const sk = this.skill; this.next = s.t + (3.2 - 2.6 * sk) * (.7 + .6 * s.rng());
     const c = (o) => s.cmd(this.i, o), t = s.t, rng = s.rng;
     const mi = s.workers(this.i, 'miner'), fa = s.workers(this.i, 'farmer'), wantM = Math.round((t < 45 ? 2 : t < 80 ? 3 : t < 120 ? 4 : t < 200 ? 5 : 6) * (.4 + .65 * sk)) * 1, easy = sk < .2, wantF = t < 130 ? 1 : 2;
-    this.eco = mi < (easy ? (t < 100 ? 1 : 2) : wantM) && p.nextW <= 400 && !(this.hot > t - 4 && mi > 2); if (this.eco && p.gold >= p.nextW) c({ c: 'worker', k: 'miner' }); else if (fa < wantF && p.gold >= p.nextW + 40 && p.nextW <= 350) c({ c: 'worker', k: 'farmer' });
+    if (!mi) c({ c: 'worker', k: 'miner' }); this.eco = mi < (easy ? (t < 100 ? 1 : 2) : wantM) && p.nextW <= 400 && !(this.hot > t - 4 && mi > 2); if (this.eco && p.gold >= p.nextW) c({ c: 'worker', k: 'miner' }); else if (fa < wantF && p.gold >= p.nextW + 40 && p.nextW <= 350) c({ c: 'worker', k: 'farmer' });
     // 위협 감지
     let threat = null, tc = 0, tv = 0; for (const u of s.ul) if (u.o !== this.i && !u.work && !u.dead) { const j = s.idx(u.x, u.y); if (s.terr[j] === this.i || hyp(u.x - p.home.x, u.y - p.home.y) < 8) { tc++; tv += UNITS[u.k].c * u.hp / u.max; if (!threat || hyp(u.x - p.home.x, u.y - p.home.y) < hyp(threat.x - p.home.x, threat.y - p.home.y)) threat = u; } }
     if (threat && tv > 150) this.hot = t;
