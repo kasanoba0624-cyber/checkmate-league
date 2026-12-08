@@ -17,7 +17,7 @@ export class LocalDriver { // 브라우저 안에서 AI와
 }
 export class Battle {
   constructor({ driver, info, onEnd }) {
-    this.d = driver; this.info = info; this.onEnd = onEnd; this.me = info.me; this.sel = null; this.mode = null; this.dsq = 0; this.dform = acc.lastForm || 0; this.pick = null; this.done = false; this.priv = null; this.snapT = 0; this.tuts = acc.tut ? null : 0; this.lvl = -1; this.ptr = new Map();
+    this.d = driver; this.info = info; this.onEnd = onEnd; this.me = info.me; this.sel = null; this.mode = null; this.dsq = 0; this.dform = 0; this.pick = null; this.done = false; this.priv = null; this.snapT = 0; this.tuts = acc.tut ? null : 0; this.lvl = -1; this.ptr = new Map();
     this.root = h(`<div id="battle" class="${acc.set.flip ? 'flip' : ''}"><canvas id="cv"></canvas>${this.hud()}</div>`); document.body.append(this.root); this.cv = $('#cv', this.root); this.v = new View(this.cv, info, acc.set); this.mini = $('#mini', this.root); this.mini.width = 150;
     this.bind(); music('battle'); musicLevel(0); snd('start'); this.last = performance.now(); this.run = true; this.vs(); requestAnimationFrame((t) => this.loop(t)); window.__battle = this;
   }

@@ -98,7 +98,8 @@ export class Sim {
     let room = p.cap - this.army(p.i), made = 0; const list = [];
     for (const k in c.list || {}) { if (!UNITS[k] || !p.res[k]) continue; let n = Math.min(c.list[k] | 0, p.res[k]); while (n-- > 0 && room > 0) { list.push(k); p.res[k]--; room--; } }
     list.sort((a, b) => (UNITS[a].role === 'front' ? 0 : 1) - (UNITS[b].role === 'front' ? 0 : 1));
-    let q = 0; for (const k of list) { let x, y, j; for (let tries = 0; tries < 40; tries++) { const r = .55 * Math.sqrt(q), a = q * 2.39996; q++; x = c.x + Math.cos(a) * r; y = c.y + Math.sin(a) * r; j = this.idx(x, y); if (j >= 0 && this.walk(p.i, j)) break; } if (j < 0 || !this.walk(p.i, j)) { x = c.x; y = c.y; }
+    const fm = p.sq[s].f, fresh = !this.ul.some((u) => u.o === p.i && u.sq === s && !u.work && !u.dead); if (fm && fresh) { if (p.sq[s].tb || p.sq[s].tx >= 0) { p.sq[s].tb = 0; p.sq[s].tx = -1; } const rk = (k) => UNITS[k].role === 'front' ? 0 : UNITS[k].role === 'siege' || UNITS[k].role === 'raid' ? 1 : 2; list.sort((a, b) => rk(a) - rk(b)); } let hx = p.home.ux, hy = p.home.uy; { let bd = 1e9; for (const e of this.P) if (e.alive && e !== p) { const L = hyp(e.home.x - c.x, e.home.y - c.y); if (L < bd) { bd = L; hx = (e.home.x - c.x) / L; hy = (e.home.y - c.y) / L; } } }
+    let q = 0, li = -1; for (const k of list) { let x, y, j; li++; if (fm && fresh) { const [fa, fb] = slot(fm, li, list.length); x = c.x + hx * fa - hy * fb; y = c.y + hy * fa + hx * fb; j = this.idx(x, y); } if (!(fm && fresh && j >= 0 && this.terr[j] === p.i && this.walk(p.i, j))) for (let tries = 0; tries < 40; tries++) { const r = .55 * Math.sqrt(q), a = q * 2.39996; q++; x = c.x + Math.cos(a) * r; y = c.y + Math.sin(a) * r; j = this.idx(x, y); if (j >= 0 && this.walk(p.i, j)) break; } if (j < 0 || !this.walk(p.i, j)) { x = c.x; y = c.y; }
       const u = this.addU(k, p.i, x, y, { sq: s }); made++; if (k === 'twin') { const v = this.addU(k, p.i, x + .5, y, { sq: s, noslot: 1 }); v.sib = u.id; u.sib = v.id; } this.E('spawn', u.id, k, x, y, p.i); }
     return made;
   }
@@ -231,7 +232,7 @@ export class Sim {
     for (const p of this.P) {
       if (!p.alive) continue;
       for (let s = 0; s < p.nsq; s++) {
-        const q = p.sq[s], us = []; for (const u of this.ul) if (u.o === p.i && u.sq === s && !u.work && !u.dead) us.push(u); q.n = us.length; if (!us.length) { q.dest = -1; continue; }
+        const q = p.sq[s], us = []; for (const u of this.ul) if (u.o === p.i && u.sq === s && !u.work && !u.dead) us.push(u); q.n = us.length; if (!us.length) { if (q.had) { q.had = 0; q.tb = 0; q.tx = -1; q.ax = null; q.ord = (q.ord || 0) + 1; } q.dest = -1; continue; } q.had = 1;
         let tb = q.tb ? this.B.get(q.tb) : null; if (q.tb && (!tb || tb.o === p.i || (tb.o < 0 && tb.k !== 'rubble' && tb.k !== 'bridge'))) { q.tb = 0; tb = null; }
         q.tbo = tb;
         if (tb) q.dest = tb.ty * this.W + tb.tx; else if (q.tx >= 0) { let i = this.idx(q.tx, q.ty); if (!this.walk(p.i, i)) { let bd = 1e9; for (let r = 1; r < 6 && bd > 1e8; r++) for (let a = 0; a < 16; a++) { const j = this.idx(q.tx + Math.cos(a / 16 * TAU) * r, q.ty + Math.sin(a / 16 * TAU) * r); if (j >= 0 && this.walk(p.i, j)) { bd = r; i = j; break; } } } q.dest = i; }
@@ -245,16 +246,11 @@ export class Sim {
       }
     }
   }
-  // 진법 행군: 보이지 않는 기준점이 길을 앞서 걷고 부대원은 정해진 자리를 따라간다
+  // 진법 행군: 부대원마다 목적지의 자기 자리를 향해 같은 속도로 곧장 걷는다
   march(p, q, us) {
     const M = us.filter((u) => !u.fly && (u.k !== 'boom' && u.k !== 'thief' || q.tx >= 0 || q.tbo)); if (!M.length) { q.ax = null; return; } const sig = q.f + ':' + M.map((u) => u.id).join(); if (q.sig !== sig) { q.sig = sig; const rk = (u) => u.D.role === 'front' ? 0 : u.D.role === 'siege' || u.D.role === 'raid' ? 1 : 2; M.slice().sort((a, b) => rk(a) - rk(b) || a.id - b.id).forEach((u, i) => { const [a, b] = slot(q.f, i, M.length); u.fa = a; u.fb = b; }); }
-    const d = this.flow(p.i, q.dest); let G = q.ax == null ? [] : M.filter((u) => hyp(u.x - q.ax, u.y - q.ay) < 6); if (!G.length) { let m = M[0]; for (const u of M) if (d[this.idx(u.x, u.y)] < d[this.idx(m.x, m.y)]) m = u; G = M.filter((u) => hyp(u.x - m.x, u.y - m.y) < 6); let x = 0, y = 0; for (const u of G) { x += u.x; y += u.y; } x /= G.length; y /= G.length; const i = this.idx(x, y); if (i < 0 || !this.walk(p.i, i)) { x = m.x; y = m.y; } q.ax = x; q.ay = y; q.fx = null; q.end = 0; }
-    let fight = 0, lag = 0, sp = 9; for (const u of G) { u.fq = this.tick; if (u.tg && !u.tg.dead) fight++; sp = Math.min(sp, this.speed(u)); } q.sp = sp; q.vx = q.vy = 0; q.blk = null;
-    if (fight > G.length * .25) { let x = 0, y = 0; for (const u of G) { x += u.x; y += u.y; } x /= G.length; y /= G.length; const i = this.idx(x, y); if (i >= 0 && this.walk(p.i, i)) { q.ax = x; q.ay = y; } q.end = 0; return; }
-    let ex = q.gx - q.ax, ey = q.gy - q.ay; if (q.tx >= 0 && hyp(ex, ey) < .3) { q.end = 1; return; } const w = this.way(p.i, q.ax, q.ay, q.dest, q.gx, q.gy); if (!w) return; if (w.b) { q.blk = w.b; return; } q.end = 0; ex = w.x - q.ax; ey = w.y - q.ay; const L = hyp(ex, ey) || 1; ex /= L; ey /= L; if (q.fx == null) { q.fx = ex; q.fy = ey; } else { q.fx = q.fx * .65 + ex * .35; q.fy = q.fy * .65 + ey * .35; const F = hyp(q.fx, q.fy); if (F < .05) { q.fx = ex; q.fy = ey; } else { q.fx /= F; q.fy /= F; } }
-    for (const u of G) { const [x, y] = this.spot(q, u); lag += Math.max(0, (x - u.x) * q.fx + (y - u.y) * q.fy); } lag /= G.length; const v = Math.min(L, sp * .25 * (lag < .9 ? 1 : lag < 2 ? .6 : .2)); q.vx = ex * v; q.vy = ey * v; q.ax += q.vx; q.ay += q.vy;
+    let x = 0, y = 0; for (const u of M) { x += u.x; y += u.y; } x /= M.length; y /= M.length; const key = q.ord + ':' + q.dest; if (q.hk !== key) { const dx = q.gx - x, dy = q.gy - y, L = hyp(dx, dy); if (L > 1 || q.fx == null) { q.fx = L ? dx / L : 1; q.fy = L ? dy / L : 0; } q.hk = key; } q.ax = x; q.ay = y; let sp = 9; for (const u of M) { u.fq = this.tick; if (hyp(u.x - x, u.y - y) < 7) sp = Math.min(sp, this.speed(u)); } q.sp = sp;
   }
-  spot(q, u) { const k = 1 - (this.tick % 5) / 5, x = q.ax - q.vx * k + q.fx * u.fa - q.fy * u.fb, y = q.ay - q.vy * k + q.fy * u.fa + q.fx * u.fb; return [x, y]; }
   hiddenTo(u, o) { // 숨은 기물인지 (상대가 볼 수 없는지)
     if (u.o === o) return false; if (u.hid && !u.seen) return true; if (this.ter[this.idx(u.x, u.y)] === 3 && this.t - u.lastA > 1.2 && !u.seen) return true; return false;
   }
@@ -293,10 +289,10 @@ export class Sim {
     // 부대 이동
     const q = this.P[u.o].sq[u.sq]; let dest = q.dest; if (u.k === 'boom' && tg) dest = tg.ty * this.W + tg.tx; if (u.k === 'thief' && u.prey && !u.prey.dead) dest = this.idx(this.P[u.prey.o].home.x - this.P[u.prey.o].home.ux * 2.2, this.P[u.prey.o].home.y - this.P[u.prey.o].home.uy * 2.2);
     if (dest < 0) return; const own = dest !== q.dest; let gx = own ? (dest % this.W) + .5 : q.gx ?? (dest % this.W) + .5, gy = own ? (dest / this.W | 0) + .5 : q.gy ?? (dest / this.W | 0) + .5, v = sp, form = !own && q.f && q.ax != null && q.fx != null && u.fa != null && this.tick - u.fq < 8;
-    if (form) { // 진법 자리로
-      if (q.blk && !q.blk.dead && q.blk.o !== u.o && hyp(q.blk.x - u.x, q.blk.y - u.y) < 5) { u.tg = q.blk; u.ig = 0; return; }
-      let [x, y] = this.spot(q, u); if (!this.los(u.o, q.ax, q.ay, x, y)) { x = q.ax; y = q.ay; } const ex = x - u.x, ey = y - u.y, D = hyp(ex, ey), al = ex * q.fx + ey * q.fy; if (q.end && (D < .3 || u.arr === q.ord && D < 1.2)) { u.arr = q.ord; return; } if (D < .12 || (!q.end && al < 0 && D < 1.3)) { if (!q.end) u.face = Math.atan2(q.fy, q.fx); return; } v = Math.min(sp * 1.15, (q.vx || q.vy ? q.sp : .6) + D * 1.6); if (q.end && this.slowed(u, dt, v) && D < 2) { u.arr = q.ord; return; }
-      if (this.los(u.o, u.x, u.y, x, y)) { const f0 = u.face; this.moveTo(u, ex, ey, v, dt); if (!q.end && D < .8) { let k = Math.atan2(q.fy, q.fx) - f0; k = Math.atan2(Math.sin(k), Math.cos(k)); u.face = f0 + k * .2; } } else { const b = this.nav(u, dest, gx, gy, sp, dt); if (b && b.o !== u.o) { u.tg = b; u.ig = 0; } }
+    if (form) { // 진법 자리로 곧장
+      const back = q.tx >= 0 && !q.tbo ? 0 : 3.2, bx = gx - q.fx * back, by = gy - q.fy * back; let x = bx + q.fx * u.fa - q.fy * u.fb, y = by + q.fy * u.fa + q.fx * u.fb; if (!this.los(u.o, bx, by, x, y)) { x = bx; y = by; } const D = hyp(x - u.x, y - u.y); if (hyp(u.x - q.ax, u.y - q.ay) < 7) v = Math.min(sp, q.sp);
+      if (!back) { if (D < .25 || (u.arr === q.ord && D < 1.4) || (D < 2.2 && this.slowed(u, dt, v))) { u.arr = q.ord; return; } } else if (D < .7 || (gx - u.x) * q.fx + (gy - u.y) * q.fy < back + u.fa) { x = gx; y = gy; }
+      const b = this.nav(u, dest, x, y, v, dt); if (b && b.o !== u.o) { u.tg = b; u.ig = 0; return; }
     } else {
       if (!own && q.tx >= 0 && !q.tbo && u.so === q.ord) { gx = u.px; gy = u.py; const D = hyp(gx - u.x, gy - u.y); if (D < .25 || (u.arr === q.ord && D < 1.4) || (D < 2.2 && this.slowed(u, dt, v))) { u.arr = q.ord; return; } if (D > 3) u.wt2 = 0; }
       const b = this.nav(u, dest, gx, gy, v, dt); if (b && b.o !== u.o) { u.tg = b; u.ig = 0; return; }
