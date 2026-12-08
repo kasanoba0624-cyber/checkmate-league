@@ -1,6 +1,6 @@
-import './style.css'; import { initAudio, snd } from './audio.js'; import { showMenu, applySet } from './menu.js'; import { connect } from './net.js'; import { acc } from './account.js'; import { solo } from './match.js';
+import './style.css'; import { initAudio, snd } from './audio.js'; import { showMenu, applySet } from './menu.js'; import { connect } from './net.js'; import { acc, save } from './account.js'; import { solo } from './match.js';
 const wake = () => initAudio(); addEventListener('pointerdown', wake); addEventListener('keydown', wake); document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
-applySet(); connect(); (document.fonts ? Promise.race([document.fonts.load('20px Jua', '가'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve()).finally(() => { document.getElementById('boot')?.remove(); showMenu('play'); window.__solo = solo; window.__acc = acc; });
+applySet(); connect(); (document.fonts ? Promise.race([document.fonts.load('20px Jua', '가'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve()).finally(() => { document.getElementById('boot')?.remove(); showMenu('play'); window.__solo = solo; Object.defineProperty(window, '__acc', { get: () => acc, configurable: true }); window.__save = save; });
 
 // 자동 전체화면: 브라우저 규칙상 손가락이나 마우스로 한 번 눌러야 켜진다
 let fsMouse = false;

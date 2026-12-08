@@ -6,8 +6,10 @@ function load() { try { const s = localStorage.getItem(KEY); if (s) return fix(J
 export function fix(d) { const f = fresh(); d = { ...f, ...d, set: { ...f.set, ...(d.set || {}) }, stats: { ...f.stats, ...(d.stats || {}) } }; for (const k of Object.keys(d.cards)) if (!PIECES[k]) delete d.cards[k]; for (const k of START_DECK) if (!d.cards[k]) d.cards[k] = { lv: 1, st: 1, n: 0 }; if (!Array.isArray(d.tree)) d.tree = []; d.deck = (d.deck || []).filter((k) => d.cards[k]).slice(0, 7); if (!d.deck.length) d.deck = START_DECK.slice(); return d; }
 export let acc = load();
 let tm = null; export let onCloud = null; export function setCloud(f) { onCloud = f; }
-export function save() { acc.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(acc)); } catch {} for (const f of listeners) f(); if (onCloud && acc.code) { clearTimeout(tm); tm = setTimeout(() => onCloud(acc), 1500); } }
-export function replaceAcc(d) { acc = fix(d); save(); }
+export const sync = { dirty: false };
+export function store() { try { localStorage.setItem(KEY, JSON.stringify(acc)); } catch {} }
+export function save() { acc.at = Date.now(); store(); for (const f of listeners) f(); if (onCloud && acc.code) { sync.dirty = true; clearTimeout(tm); tm = setTimeout(() => onCloud(acc), 1500); } }
+export function replaceAcc(d) { clearTimeout(tm); sync.dirty = false; acc = fix(d); store(); for (const f of listeners) f(); }
 export function resetAcc() { const s = acc.set; acc = fresh(); acc.set = s; save(); }
 export const has = (k) => !!acc.cards[k];
 export const open = (k) => acc.lv >= unlockLevel(k);
