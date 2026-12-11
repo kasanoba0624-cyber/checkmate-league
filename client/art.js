@@ -1,5 +1,5 @@
 // 기물·건축물 그림: 굵은 외곽선 + 두 단계 명암. 100x120 좌표, 바닥 중앙 (50,114)
-import { COLORS, UNITS, UK, BK } from '../shared/data.js';
+import { COLORS, UNITS, UK, BK, RAINBOW } from '../shared/data.js';
 export const OUT = '#2a2036';
 const C = { g: ['#ffcf4a', '#e0951c'], s: ['#dbe4f0', '#97a4ba'], w: ['#c78a4e', '#8f5a2b'], k: ['#4b4560', '#332d45'], r: ['#f0605f', '#b83545'], b: ['#63b4ff', '#3579d8'], n: ['#73d98a', '#3a9d5b'], p: ['#b684ff', '#7a48cc'], i: ['#c8f1ff', '#7cc8ee'], o: ['#f3ead8', '#c9b99a'], y: ['#ffe680', '#e8b432'], x: ['#ffffff', '#d7deea'], a: ['#a5aec0', '#717b92'], t: ['#e6cfa0', '#b7955a'], q: ['#2b2640', '#15121f'], f: ['#ff9440', '#e0561f'] };
 const ell = (x, y, a, b = a) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0Z`;
@@ -40,6 +40,10 @@ export const ART = {
   mirror: () => [...body(62, 31, 11, 's'), collar(62, 20, 's'), [ell(50, 34, 25, 31), 's'], [ell(50, 34, 18, 24), 'i', { thin: 1 }], ['M40 40L52 18M47 48L61 24', 'x', { line: 4, nostroke: 1 }], [star(50, 4, 8, 4, .4), 'g']],
   eleph: () => [[rr(12, 101, 76, 14, 6), 'm'], [rr(18, 90, 64, 13, 6), 'g'], ['M24 94C18 60 30 34 56 34C80 34 88 60 80 94Z', 'm'], ['M44 48C26 44 20 56 20 70C20 82 14 84 10 80C6 86 10 94 20 92C32 90 32 76 34 68Z', 'm'], ['M58 46C78 40 88 54 84 70C80 80 62 78 58 66Z', 'd'], ['M36 74C30 80 24 78 20 74', 'x', { line: 6 }], [ell(44, 54, 3.6), 'q', { flat: 1, thin: 1 }], [rr(40, 12, 34, 24, 4), 'w'], ['M40 12H48V18H53V12H61V18H66V12H74V24H40Z', 'm']],
   amazon: () => [['M84 106L96 20', 's', { line: 7 }], [rr(80, 72, 18, 7, 3), 'g'], [HORSE, 'm'], ['M55 18C70 23 79 40 78 62C77 76 71 84 70 94H58C66 78 70 52 55 18Z', 'r', { flat: 1 }], ['M34 26L30 4L42 14L50 -2L56 14L68 6L64 28C54 20 44 20 34 26Z', 'g'], [ell(50, 12, 4), 'r', { thin: 1 }], [rr(24, 91, 53, 12, 5), 'g'], [rr(17, 101, 66, 14, 6), 'm'], [ell(41, 40, 3.6), 'q', { flat: 1, thin: 1 }], ['M27 57L34 54', 'q', { line: 3, nostroke: 1 }]],
+  valk: () => [['M46 67C34 50 18 34 -2 14C-4 30 0 41 7 49C1 53 -1 59 2 65C9 68 15 67 21 68C18 74 20 79 25 83C32 80 38 77 44 75Z', 'rb'], ['M54 67C66 50 82 34 102 14C104 30 100 41 93 49C99 53 101 59 98 65C91 68 85 67 79 68C82 74 80 79 75 83C68 80 62 77 56 75Z', 'rb'], ['M7 49C20 53 32 60 43 69M21 68C29 70 36 72 43 73M3 31C16 40 28 50 40 62', 'x', { only: 1 }], ['M93 49C80 53 68 60 57 69M79 68C71 70 64 72 57 73M97 31C84 40 72 50 60 62', 'x', { only: 1 }],
+    ['M87 112L87 16', 'g', { line: 6 }], [poly([87, -8], [96, 10], [87, 21], [78, 10]), 'i'], ['M87 -2L87 16', 'rb', { line: 2.2, nostroke: 1 }], [rr(78, 18, 18, 6, 3), 'g'],
+    ['M36 40C29 53 30 68 37 80C41 72 41 58 43 48Z', 'y'], ...body(62, 28, 9, 'g'), collar(62, 17, 'g'), ['M42 71L50 80L58 71', 'g', { line: 4 }], ['M66 72L84 66', 'm', { line: 7 }], [ell(85, 66, 5.5), 'm'],
+    [ell(50, 43, 17), 'm'], ['M32 42A18 18 0 0 1 68 42L68 45H59L50 39L41 45H32Z', 's'], ['M35 35C28 31 23 25 23 17C29 19 33 23 38 29Z', 'x'], ['M65 35C72 31 77 25 77 17C71 19 67 23 62 29Z', 'x'], [star(50, 28, 5.5, 4, .45), 'rb', { thin: 1 }], [ell(57, 48, 2.6), 'q', { flat: 1, thin: 1 }]],
   dragon: () => [['M56 84C84 96 104 70 98 30L84 44L80 22L68 40L62 26C56 50 54 70 56 84Z', 'r'], ['M30 96C28 78 40 72 44 60C36 66 24 68 18 62C12 56 16 46 26 42L38 32L30 12L48 22L54 4L62 24C76 34 78 72 72 96Z', 'm'], ['M62 24L74 28L70 38L80 46L73 54L81 66L72 72L72 96H60C68 72 68 46 62 24Z', 'g', { flat: 1 }], [ell(42, 42, 4.5), 'y', { flat: 1, thin: 1 }], ['M20 60L26 54L30 60L36 55', 'x', { line: 3, nostroke: 1 }], [ell(22, 50, 2), 'q', { flat: 1, nostroke: 1 }], [rr(22, 92, 57, 11, 5), 'g'], [rr(15, 101, 70, 14, 6), 'm']],
   gm: () => [['M20 60C8 40 14 18 30 8M80 60C92 40 86 18 70 8', 'g', { line: 6 }], ...body(54, 35, 13, 'g'), collar(58, 25, 'g'), collar(49, 18), ['M33 48L24 18L38 30L50 8L62 30L76 18L67 48Z', 'm'], [rr(31, 41, 38, 9, 4), 'g'], [star(50, 24, 12), 'g'], [ell(50, 24, 3.5), 'r', { thin: 1 }], [poly([50, 72], [56, 80], [50, 90], [44, 80]), 'b', { thin: 1 }]],
   golem: () => { const a = [[rr(22, 100, 24, 15, 5), 'd'], [rr(54, 100, 24, 15, 5), 'd'], [rr(4, 52, 22, 42, 8), 'm'], [rr(74, 52, 22, 42, 8), 'm'], [rr(18, 40, 64, 64, 8), 'x']]; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2) a.push([`M${18 + x * 16} ${40 + y * 16}h16v16h-16Z`, 'm', { flat: 1, nostroke: 1 }]); a.push([rr(18, 40, 64, 64, 8), null, { only: 1 }]); a.push([rr(34, 14, 32, 30, 7), 'm'], ['M34 14H42V20H46V14H54V20H58V14H66V26H34Z', 'g'], [rr(39, 30, 8, 5, 2), 'y', { flat: 1, thin: 1 }], [rr(53, 30, 8, 5, 2), 'y', { flat: 1, thin: 1 }]); return a; },
@@ -81,8 +85,9 @@ export const ART = {
   d_peak: () => [['M2 112L34 46L46 60L60 30L98 112Z', 'a'], ['M60 30L72 56L62 64L52 52Z', 'x', { thin: 1, flat: 1 }], ['M34 46L42 62L32 68L26 62Z', 'x', { thin: 1, flat: 1 }]],
   d_dead: () => [['M50 112C52 84 46 66 50 40M50 76L26 52M51 64L76 36M50 92L74 76', ['#6b5a72', '#4c3f54'], { line: 9 }]],
 };
+const rbGrad = (ctx, dk) => { const g = ctx.createLinearGradient(0, 4, 0, 82); RAINBOW.forEach((c, i) => g.addColorStop(i / (RAINBOW.length - 1), dk ? shade(c, -.22) : c)); return g; };
 function draw(ctx, shapes, pal, thick = 9) {
-  const col = (k) => Array.isArray(k) ? k : k === 'm' ? [pal.m, pal.d] : k === 'd' ? [pal.d, shade(pal.d, -.25)] : k === 'l' ? [pal.l, pal.m] : C[k] || ['#fff', '#ccc'];
+  const col = (k) => k === 'rb' ? [rbGrad(ctx), rbGrad(ctx, 1)] : Array.isArray(k) ? k : k === 'm' ? [pal.m, pal.d] : k === 'd' ? [pal.d, shade(pal.d, -.25)] : k === 'l' ? [pal.l, pal.m] : C[k] || ['#fff', '#ccc'];
   ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = OUT;
   for (const [p, , o = {}] of shapes) { if (o.nostroke || o.only) continue; ctx.lineWidth = o.line ? o.line + thick : thick; ctx.stroke(new Path2D(p)); }
   for (const [p, c, o = {}] of shapes) {
@@ -97,11 +102,13 @@ const cache = new Map();
 // 기물·건축물 스프라이트 (S배율). 기본 그림이 왼쪽을 보는 말들은 뒤집어 오른쪽을 보게 한다
 const LEFT = new Set(['knight', 'amazon', 'griff', 'dragon', 'eleph']);
 const NEUT = { m: '#b9b2a6', d: '#8a8378', l: '#d8d2c6' };
-export const SCALE = { pawn: .82, spray: .84, spear: .86, shield: .9, sling: .82, boom: .8, horn: .84, thief: .82, wood: .84, checker: .78, knight: 1, bishop: .98, rook: 1.02, ninja: .92, cannon: 1, ice: .98, twin: .78, alch: .94, queen: 1.14, king: 1.2, griff: 1.14, grave: 1.06, clock: 1.06, mirror: 1.1, eleph: 1.3, amazon: 1.3, dragon: 1.5, gm: 1.3, golem: 1.6, eclipse: 1.28, skel: .74, decoy: 1.0, farmer: .72, miner: .72 };
+export const SCALE = { pawn: .82, spray: .84, spear: .86, shield: .9, sling: .82, boom: .8, horn: .84, thief: .82, wood: .84, checker: .78, knight: 1, bishop: .98, rook: 1.02, ninja: .92, cannon: 1, ice: .98, twin: .78, alch: .94, queen: 1.14, king: 1.2, griff: 1.14, grave: 1.06, clock: 1.06, mirror: 1.1, eleph: 1.3, amazon: 1.3, dragon: 1.5, gm: 1.3, golem: 1.6, eclipse: 1.28, valk: 1.36, skel: .74, decoy: 1.0, farmer: .72, miner: .72 };
 export function sprite(k, o, px = 96, fx = '') {
   const key = k + '|' + o + '|' + px + '|' + fx; let c = cache.get(key); if (c) return c; c = document.createElement('canvas'); const pad = .14, s = px / 100; c.width = Math.ceil(px * (1 + pad * 2)); c.height = Math.ceil(px * (1.2 + pad * 2)); const x = c.getContext('2d'); x.translate(px * pad, px * pad); x.scale(s, s);
   if (LEFT.has(k)) { x.translate(100, 0); x.scale(-1, 1); }
-  const pal = o < 0 ? NEUT : COLORS[o]; draw(x, ART[k]().map((a) => [flip(a[0]), a[1], a[2]]), pal);
+  const pal = o < 0 ? NEUT : COLORS[o], shapes = ART[k]().map((a) => [flip(a[0]), a[1], a[2]]);
+  if (UNITS[k] && UNITS[k].g === 4 && fx !== 'gray') { x.save(); x.lineJoin = x.lineCap = 'round'; const g = x.createLinearGradient(0, -10, 100, 120); RAINBOW.forEach((c, i) => g.addColorStop(i / (RAINBOW.length - 1), c)); x.strokeStyle = g; for (const [p, , q = {}] of shapes) { if (q.only || q.nostroke) continue; x.lineWidth = (q.line || 0) + 19; x.stroke(new Path2D(p)); } x.restore(); }
+  draw(x, shapes, pal);
   if (k === 'twin') { /* 하나만 그린다 */ }
   if (fx) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = fx === 'white' ? 'rgba(255,255,255,.92)' : fx === 'ice' ? 'rgba(120,210,255,.6)' : fx === 'gray' ? 'rgba(40,36,60,.82)' : fx === 'gold' ? 'rgba(255,210,70,.28)' : fx; x.fillRect(0, 0, c.width, c.height); }
   c.pad = pad; cache.set(key, c); return c;

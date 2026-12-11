@@ -15,12 +15,12 @@ export class Sim {
     this.hash = new Map();
     this.P = o.players.map((p, i) => {
       const T = treeStats(p.tree), bonus = p.bonus || {}, deck = {}; for (const c of p.deck) deck[c.k] = { lv: c.lv || 1, st: c.st || 1 };
-      const hb = (bonus.herbs || [0, 0, 0, 0]).slice(); hb[0] += T.hStart;
+      const hb = (bonus.herbs || [0, 0, 0, 0]).slice(); hb[0] += T.hStart; hb[3] += T.hGold || 0;
       return { i, name: p.name, bot: p.bot || null, deck, deckList: p.deck.map((c) => c.k), alive: true, place: 0, gold: 150 + (bonus.gold || 0) + T.sgold, ore: [0, 0, 0, 0, 0], auto: true, herb: hb, morale: (bonus.morale || 50) + T.smor, res: {}, uniq: {}, nextW: Math.round(100 * (1 - T.cheapW)), W0: Math.round(100 * (1 - T.cheapW)), atkT: 0, defT: 0,
         sq: [], cap: 20 + T.cap, T, nsq: 3 + T.sq,
         st: { kill: 0, lost: 0, raze: 0, gold: 0, cap: 0, dmg: 0, made: 0 }, minerRespawn: 0, farmRespawn: 0, color: p.color ?? i, league: p.league || 0 };
     });
-    for (const p of this.P) for (let i = 0; i < 4; i++) p.sq.push({ f: 0, tb: 0, tx: -1, ty: -1, dest: -1 });
+    for (const p of this.P) for (let i = 0; i < 5; i++) p.sq.push({ f: 0, tb: 0, tx: -1, ty: -1, dest: -1 });
     m.cores.forEach((c, i) => { const b = this.addB('core', i, Math.floor(c.x), Math.floor(c.y), true); b.hp = b.max = CORE_HP[this.n] * (1 + this.P[i].T.core); this.P[i].core = b; this.P[i].home = c; this.addWorker(i, 'farmer'); this.addWorker(i, 'miner'); });
     this.ops = m.outposts.map((q, i) => ({ i, k: q.k, x: q.x, y: q.y, r: q.r, o: -1, by: -1, p: 0 }));
     for (const q of this.ops) for (const [k, dx, dy] of OUTPOSTS[q.k].b) { const b = this.addB(k, -1, Math.floor(q.x) + dx, Math.floor(q.y) + dy, true); if (b) b.op = q.i; }
@@ -163,13 +163,14 @@ export class Sim {
     if (tg.k === 'shield' && opt.ranged && front) dmg *= .5; if (tg.k === 'mirror' && opt.ranged && u && !u.dead && !opt.ref) this.hit({ o: tg.o, u: null, x: tg.x, y: tg.y }, u, dmg * .35, { ref: 1 });
     tg.hp -= dmg; tg.lastHit = this.t; if (A) A.st.dmg += dmg; this.E('h', tg.id, Math.max(1, Math.round(dmg)), opt.heavy ? 1 : 0);
     if (u && u.k === 'thief' && !opt.aoe) { const g = Math.min(3, Math.max(0, p.gold)); p.gold -= g; A.gold += g; }
+    if (tg.k === 'valk' && !tg.wing && tg.hp < tg.max * .3) { tg.wing = 1; tg.hp = Math.max(tg.hp, 0) + tg.max * .25; tg.inv = this.t + 2; tg.stun = 0; this.E('vwing', tg.id, tg.x, tg.y, tg.o); }
     if (tg.hp <= 0) this.kill(tg, so, u); return dmg;
   }
   kill(u, by, au) {
     if (u.dead) return;
     if (u.k === 'king' && !u.castled) { let r = null, bd = 1e9; for (const v of this.ul) if (v.o === u.o && v.k === 'rook' && !v.dead) { const d = hyp(v.x - u.x, v.y - u.y); if (d < bd) { bd = d; r = v; } } if (r) { u.castled = 1; u.hp = u.max * .3; u.inv = this.t + 3; const x = u.x, y = u.y; u.x = r.x; u.y = r.y; r.x = x; r.y = y; this.E('castle', u.id, r.id); return; } }
     u.dead = 1; const p = this.P[u.o]; this.E('die', u.id, u.x, u.y, u.o, u.k);
-    if (!u.work && u.k !== 'decoy') { if (!u.noslot) p.st.lost++; this.morale(p, u.k === 'king' ? -20 : u.noslot ? 0 : -1); if (by >= 0) { const A = this.P[by]; A.st.kill++; this.morale(A, 1); if (au && au.k === 'alch') { A.gold += 6; this.E('gold', by, 6); } } }
+    if (!u.work && u.k !== 'decoy') { if (!u.noslot) p.st.lost++; this.morale(p, u.k === 'king' ? -20 : u.noslot ? 0 : -1); if (by >= 0) { const A = this.P[by]; A.st.kill++; this.morale(A, 1); if (au && au.k === 'alch') { A.gold += 6; this.E('gold', by, 6); } if (au && au.k === 'valk' && !au.dead) au.ab = Math.max(0, au.ab - 1); } }
     if (u.D.uniq) p.uniq[u.k] = 0;
     if (u.sib) { const v = this.U.get(u.sib); if (v && !v.dead) { v.solo = 1; if (v.noslot) { v.noslot = 0; } v.sib = 0; } }
     if (u.k === 'golem') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, w = this.addU('pawn', u.o, u.x + Math.cos(a) * .8, u.y + Math.sin(a) * .8, { sq: u.sq, noslot: 1, noBar: 1, c: { lv: 1, st: 1 } }); if (!this.walk(w.o, this.idx(w.x, w.y))) { w.x = u.x; w.y = u.y; } this.E('spawn', w.id, 'pawn', w.x, w.y, u.o); }
@@ -332,7 +333,7 @@ export class Sim {
   attack(u, tg) {
     const D = u.D, t = this.t; let dmg = D.dps * D.iv * u.mul, src = { o: u.o, u }; u.lastA = t; let heavy = dmg > 45 ? 1 : 0; if (u.k === 'boom') { this.E('boom', u.x, u.y, 1.5); const d = D.dps * u.mul; u.dead = 1; this.E('die', u.id, u.x, u.y, u.o, u.k); this.P[u.o].st.lost++; this.aoe(src, u.x, u.y, 1.5, d, { heavy: 1 }); return; }
     if (u.hid || (u.k === 'ninja' && u.first)) { dmg *= 3; heavy = 1; u.hid = 0; u.first = 0; this.E('crit', tg.id); }
-    if (u.k === 'griff') u.ground = t + .6;
+    if (u.k === 'griff' || u.k === 'valk') u.ground = t + .6;
     if (D.shot) {
       const L = hyp(tg.x - u.x, tg.y - u.y);
       if (u.k === 'bishop') { this.E('ray', u.x, u.y, u.face, this.range(u), u.o); this.line(src, u.x, u.y, u.face, this.range(u), .25, dmg, { ranged: 1 }); u.fresh = 0; return; }
@@ -364,6 +365,7 @@ export class Sim {
       case 'clock': { let c = 0; this.near(u.x, u.y, 3, (v) => { if (v.o !== u.o) c++; }); for (const b of this.bl) if (b.o >= 0 && b.o !== u.o && hyp(b.x - u.x, b.y - u.y) < 3.5 && (b.k === 'tower' || b.k === 'gun')) c++; if (c < 2) return false; u.ab = 12; this.E('stop', u.x, u.y, 3); this.near(u.x, u.y, 3, (v) => { if (v.o !== u.o) { v.stun = Math.max(v.stun, t + 2); } }); for (const b of this.bl) if (b.o !== u.o && hyp(b.x - u.x, b.y - u.y) < 3.5) b.stun = t + 2; return true; }
       case 'eleph': { if (d > 2 + tg.rad) return false; u.ab = 9; this.E('stomp', u.x, u.y, 2); this.aoe(src, u.x, u.y, 2, 40 * M, { heavy: 1 }, (v) => { v.stun = Math.max(v.stun, t + 1); }); return true; }
       case 'dragon': { if (d > 6) return false; u.ab = 9; u.face = Math.atan2(tg.y - u.y, tg.x - u.x); u.lastA = t; this.E('fire', u.x, u.y, u.face, 7); this.line(src, u.x, u.y, u.face, 7, .8, 70 * M, { ranged: 1, heavy: 1, aoe: 1 }, (v) => { v.burn = t + 5; v.burnO = u.o; v.burnD = 30 * M; }); return true; }
+      case 'valk': { if (d < 1.1 || d > 7.2) return false; const a = Math.atan2(tg.y - u.y, tg.x - u.x), L = Math.min(7, d + 1.3), x0 = u.x, y0 = u.y; u.face = a; if (!this.doLeap(u, x0 + Math.cos(a) * L, y0 + Math.sin(a) * L, .22 + L * .022, () => { this.line(src, x0, y0, a, L + .4, .55, 190 * M, { heavy: 1 }, (v) => { v.stun = Math.max(v.stun, this.t + .3); }); this.E('vslam', u.x, u.y, 1.8, u.o); this.aoe(src, u.x, u.y, 1.8, 130 * M, { heavy: 1 }, (v) => { v.stun = Math.max(v.stun, this.t + .7); }); })) return false; this.E('vdash', u.id, a, L, x0, y0); u.ab = 6; u.lastA = t; return true; }
       case 'eclipse': { if (d > 6.5) return false; u.ab = 11; u.lastA = t; const x = tg.x, y = tg.y; this.E('moon', u.x, u.y, x, y); this.proj.push({ t: .7, f: () => { this.E('pull', x, y, 3); this.aoe(src, x, y, 3, 200 * M, { ranged: 1, heavy: 1 }, (v) => { v.x += (x - v.x) * .7; v.y += (y - v.y) * .7; if (!this.walk(v.o, this.idx(v.x, v.y), v.fly)) { v.x = v.x0 ?? v.x; v.y = v.y0 ?? v.y; } v.stun = Math.max(v.stun, this.t + .5); }); } }); return true; }
     }
     return false;
